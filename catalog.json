@@ -1,0 +1,35 @@
+{
+  "_nota": "DATOS DE EJEMPLO: reemplazá todo por la información real de tu negocio. El bot solo usa lo que está acá.",
+  "negocio": {
+    "nombre": "CintaPersonalizada",
+    "descripcion": "EJEMPLO: Fabricamos cintas personalizadas con tu diseño, logo o texto.",
+    "horario_atencion": "EJEMPLO: Lunes a viernes de 9 a 18 hs",
+    "envios": "EJEMPLO: Enviamos a todo el país por correo. Envío a cargo del cliente, se coordina al cerrar el pedido.",
+    "formas_de_pago": "EJEMPLO: Transferencia bancaria o Mercado Pago. Se pide el 50% de seña para empezar a producir.",
+    "tiempo_de_produccion": "EJEMPLO: 5 a 7 días hábiles desde que se aprueba el diseño.",
+    "datos_para_pedido": "Nombre, producto y cantidad, texto o diseño a imprimir, forma de entrega (envío o retiro), localidad y forma de pago."
+  },
+  "productos": [
+    {
+      "nombre": "EJEMPLO - Cinta personalizada 1 color",
+      "descripcion": "Cinta de 20 mm con impresión de un color.",
+      "precio_unitario": 1500,
+      "moneda": "ARS",
+      "minimo": 50
+    },
+    {
+      "nombre": "EJEMPLO - Cinta personalizada full color",
+      "descripcion": "Cinta de 20 mm con impresión a todo color.",
+      "precio_unitario": 2200,
+      "moneda": "ARS",
+      "minimo": 50
+    },
+    {
+      "nombre": "EJEMPLO - Cinta con broche y cordón",
+      "descripcion": "Cinta de 20 mm con broche metálico y cordón, ideal para credenciales.",
+      "precio_unitario": 2800,
+      "moneda": "ARS",
+      "minimo": 30
+    }
+  ]
+}
