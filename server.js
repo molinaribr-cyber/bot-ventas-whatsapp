@@ -17,6 +17,7 @@ const {
   GRAPH_BASE = 'https://graph.facebook.com',
   OWNER_NUMBER,
   CONTACT_EMAIL,
+  WABA_ID,
   ORDERS_FILE = path.join(__dirname, 'orders.jsonl'),
 } = process.env;
 
@@ -306,7 +307,9 @@ function validSignature(req) {
 
 // Acá llegan los mensajes de los clientes
 app.post('/webhook', (req, res) => {
-  if (!validSignature(req)) return res.sendStatus(401);
+  const signatureOk = validSignature(req);
+  console.log(`POST /webhook recibido (firma ${signatureOk ? 'válida' : 'INVÁLIDA'})`);
+  if (!signatureOk) return res.sendStatus(401);
   res.sendStatus(200); // respondemos rápido a Meta y procesamos después
 
   const body = req.body;
@@ -324,4 +327,23 @@ app.post('/webhook', (req, res) => {
   }
 });
 
-app.listen(PORT, () => console.log(`Bot escuchando en el puerto ${PORT}`));
+// Asegura que la cuenta de WhatsApp (WABA) esté suscrita a esta app, para que Meta
+// entregue los mensajes reales al webhook. Solo corre si está configurada la variable WABA_ID.
+async function ensureSubscription() {
+  if (!WABA_ID) return;
+  const url = `${GRAPH_BASE}/${GRAPH_VERSION}/${WABA_ID}/subscribed_apps`;
+  const headers = { Authorization: `Bearer ${WHATSAPP_TOKEN}` };
+  try {
+    const before = await fetch(url, { headers });
+    console.log('Suscripciones de la cuenta de WhatsApp (antes):', before.status, await before.text());
+    const res = await fetch(url, { method: 'POST', headers });
+    console.log('Suscribir la app a la cuenta de WhatsApp:', res.status, await res.text());
+  } catch (err) {
+    console.error('No se pudo revisar la suscripción:', err.message);
+  }
+}
+
+app.listen(PORT, () => {
+  console.log(`Bot escuchando en el puerto ${PORT}`);
+  ensureSubscription();
+});
