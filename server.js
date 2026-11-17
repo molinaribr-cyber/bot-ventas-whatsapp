@@ -72,8 +72,27 @@ async function graph(payload) {
   return res.json();
 }
 
-const sendText = (to, body) =>
-  graph({ messaging_product: 'whatsapp', to, type: 'text', text: { body: body.slice(0, 4000) } });
+const textPayload = (to, body) => ({
+  messaging_product: 'whatsapp',
+  to,
+  type: 'text',
+  text: { body: body.slice(0, 4000) },
+});
+
+// Meta entrega los números argentinos como 549..., pero la lista de destinatarios de prueba
+// guarda 54... (sin el 9). Si Meta rechaza con el error 131030, se reintenta sin el 9.
+async function sendText(to, body) {
+  try {
+    return await graph(textPayload(to, body));
+  } catch (err) {
+    if (err.message.includes('131030') && /^549\d+$/.test(to)) {
+      const alt = '54' + to.slice(3);
+      console.log(`Reintentando ${to} como ${alt} (formato argentino sin el 9)`);
+      return graph(textPayload(alt, body));
+    }
+    throw err;
+  }
+}
 
 const markRead = (messageId) =>
   graph({ messaging_product: 'whatsapp', status: 'read', message_id: messageId });
