@@ -16,6 +16,7 @@ const {
   GRAPH_VERSION = 'v25.0',
   GRAPH_BASE = 'https://graph.facebook.com',
   OWNER_NUMBER,
+  CONTACT_EMAIL,
   ORDERS_FILE = path.join(__dirname, 'orders.jsonl'),
 } = process.env;
 
@@ -224,7 +225,10 @@ async function handleMessage(msg, name) {
   }
 
   const { clean, events } = extractTags(reply);
-  if (clean) await sendText(phone, clean);
+  if (clean) {
+    await sendText(phone, clean);
+    console.log(`Respuesta enviada a ${phone}`);
+  }
   await handleEvents(events, phone, name);
 }
 
@@ -233,6 +237,54 @@ const app = express();
 app.use(express.json({ verify: (req, _res, buf) => (req.rawBody = buf) }));
 
 app.get('/', (_req, res) => res.send('Bot de WhatsApp funcionando'));
+
+// Página pública de política de privacidad y eliminación de datos (Meta la pide para publicar la app)
+const escapeHtml = (s) =>
+  String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function privacyHtml() {
+  const negocio = escapeHtml(catalog.negocio.nombre);
+  const contacto = CONTACT_EMAIL
+    ? `escribiéndonos a <a href="mailto:${escapeHtml(CONTACT_EMAIL)}">${escapeHtml(CONTACT_EMAIL)}</a> o por este mismo chat de WhatsApp`
+    : 'escribiéndonos por este mismo chat de WhatsApp';
+  return `<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Política de privacidad - ${negocio}</title>
+<style>body{font-family:system-ui,sans-serif;max-width:720px;margin:2rem auto;padding:0 1rem;line-height:1.6;color:#222}h1{font-size:1.6rem}h2{font-size:1.15rem;margin-top:1.8rem}</style></head>
+<body>
+<h1>Política de privacidad y eliminación de datos</h1>
+<p><strong>${negocio}</strong> &middot; Última actualización: noviembre de 2026</p>
+
+<h2>1. Quiénes somos</h2>
+<p>${negocio} atiende consultas y ventas de sus productos a través de WhatsApp. Esta política explica qué datos tratamos cuando nos escribís y qué derechos tenés sobre ellos.</p>
+
+<h2>2. Qué datos recopilamos</h2>
+<p>Tu número de teléfono, el nombre de tu perfil de WhatsApp, el contenido de los mensajes que nos enviás y los datos del pedido que nos informás (producto, cantidad, personalización, localidad o dirección de entrega y forma de pago).</p>
+
+<h2>3. Para qué los usamos</h2>
+<p>Para responder tus consultas, cotizar, tomar y gestionar tus pedidos, coordinar la entrega y brindarte atención posventa. No vendemos tus datos ni los usamos para fines ajenos a la atención de tu consulta o pedido.</p>
+
+<h2>4. Respuestas automáticas</h2>
+<p>Parte de la atención la realiza un asistente automatizado con inteligencia artificial. Podés pedir en cualquier momento hablar con una persona.</p>
+
+<h2>5. Con quién compartimos los datos</h2>
+<p>Para prestar el servicio usamos proveedores que tratan datos por nuestra cuenta: Meta (plataforma WhatsApp Business, que transporta los mensajes), Render (alojamiento del servidor) y Anthropic (procesamiento del texto de la conversación para generar las respuestas automáticas). No compartimos tus datos con otros terceros salvo obligación legal.</p>
+
+<h2>6. Cuánto tiempo los conservamos</h2>
+<p>Conservamos los datos de los pedidos mientras sean necesarios para gestionar la venta y cumplir obligaciones legales. El historial de la conversación que usa el asistente se mantiene solo temporalmente en el servidor.</p>
+
+<h2>7. Tus derechos y cómo eliminar tus datos</h2>
+<p>Podés solicitar el acceso, la rectificación o la eliminación de tus datos ${contacto}, indicando el número de teléfono con el que nos escribiste. Procesamos las solicitudes en un plazo razonable. Conforme a la Ley 25.326 de Protección de Datos Personales de la República Argentina, la Agencia de Acceso a la Información Pública es el órgano de control y atiende las denuncias y reclamos relacionados con el incumplimiento de las normas de protección de datos personales.</p>
+
+<h2>8. Cambios en esta política</h2>
+<p>Podemos actualizar esta política. La versión vigente es la publicada en esta página.</p>
+
+<h2>9. Contacto</h2>
+<p>Para cualquier consulta sobre privacidad, comunicate con nosotros ${contacto}.</p>
+</body></html>`;
+}
+
+app.get(['/privacidad', '/eliminar-datos'], (_req, res) => res.type('html').send(privacyHtml()));
 
 // Meta llama a este GET una vez para verificar el webhook
 app.get('/webhook', (req, res) => {
@@ -265,6 +317,7 @@ app.post('/webhook', (req, res) => {
       const name = value.contacts?.[0]?.profile?.name;
       for (const msg of value.messages || []) {
         if (alreadySeen(msg.id)) continue;
+        console.log(`Mensaje recibido de ${msg.from} (tipo: ${msg.type})`);
         enqueue(msg.from, () => handleMessage(msg, name));
       }
     }
