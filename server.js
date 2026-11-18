@@ -18,8 +18,11 @@ const {
   OWNER_NUMBER,
   CONTACT_EMAIL,
   WABA_ID,
-  ORDERS_FILE = path.join(__dirname, 'orders.jsonl'),
+  DATA_DIR = __dirname, // en Render: /data (disco persistente)
+  RETENTION_DAYS = '30',
+  ORDERS_FILE = path.join(DATA_DIR, 'orders.jsonl'),
 } = process.env;
+const RETENTION_MS = (Number(RETENTION_DAYS) || 30) * 24 * 60 * 60 * 1000;
 
 const missing = ['VERIFY_TOKEN', 'WHATSAPP_TOKEN', 'PHONE_NUMBER_ID', 'ANTHROPIC_API_KEY'].filter(
   (k) => !process.env[k]
@@ -119,8 +122,34 @@ const markRead = (messageId) =>
   graph({ messaging_product: 'whatsapp', status: 'read', message_id: messageId });
 
 // ---------------------------------------------------------------- Claude
-const histories = new Map(); // telefono -> { messages: [], updated }
-const MAX_MESSAGES = 30;
+// telefono -> { messages (para Claude), transcript (para el dueño), updated, first, lastInbound, name, pedidos, archivos }
+const histories = new Map();
+const MAX_MESSAGES = 40;
+const REGRESO_MS = 6 * 60 * 60 * 1000; // si el cliente vuelve después de 6 hs, Claude lo sabe
+
+function getChat(phone) {
+  let h = histories.get(phone);
+  if (!h) {
+    h = { messages: [], transcript: [], updated: Date.now(), first: Date.now(), lastInbound: 0, name: null, pedidos: 0, archivos: 0 };
+    histories.set(phone, h);
+  }
+  return h;
+}
+
+// Deja registro legible de lo que se habló (lo que ve el dueño con /chat)
+function record(phone, who, text) {
+  const h = getChat(phone);
+  h.transcript.push({ t: Date.now(), who, text: clip(text, 600) });
+  if (h.transcript.length > 80) h.transcript.shift();
+  h.updated = Date.now();
+  markDirty();
+}
+
+function gapText(ms) {
+  const hs = Math.round(ms / 3600000);
+  if (hs < 36) return `${hs} horas`;
+  return `${Math.round(hs / 24)} días`;
+}
 
 function trimHistory(h) {
   while (h.messages.length > MAX_MESSAGES) h.messages.shift();
@@ -134,10 +163,16 @@ async function askClaude(phone, userText) {
     userText = `${ctx}\n${userText}`;
     contextNotes.delete(phone);
   }
-  const h = histories.get(phone) || { messages: [], updated: Date.now() };
+  const h = getChat(phone);
+  if (h.lastInbound && Date.now() - h.lastInbound > REGRESO_MS) {
+    userText =
+      `[NOTA DEL SISTEMA: el cliente vuelve a escribir después de ${gapText(Date.now() - h.lastInbound)}. ` +
+      `Retomá la conversación anterior sin repetir lo que ya se dijo ni volver a saludar desde cero.]\n${userText}`;
+  }
+  h.lastInbound = Date.now();
   h.messages.push({ role: 'user', content: userText });
   trimHistory(h);
-  histories.set(phone, h);
+  markDirty();
 
   try {
     const res = await fetch(`${ANTHROPIC_BASE}/v1/messages`, {
@@ -164,6 +199,7 @@ async function askClaude(phone, userText) {
     if (!reply) throw new Error('Respuesta vacía de Claude');
     h.messages.push({ role: 'assistant', content: reply });
     h.updated = Date.now();
+    markDirty();
     return reply;
   } catch (err) {
     h.messages.pop(); // para no dejar el historial desbalanceado
@@ -171,10 +207,11 @@ async function askClaude(phone, userText) {
   }
 }
 
-// Limpia conversaciones inactivas (más de 24 hs)
+// Limpia conversaciones inactivas (más de RETENTION_DAYS días sin mensajes)
 setInterval(() => {
-  const limit = Date.now() - 24 * 60 * 60 * 1000;
+  const limit = Date.now() - RETENTION_MS;
   for (const [phone, h] of histories) if (h.updated < limit) histories.delete(phone);
+  markDirty();
 }, 60 * 60 * 1000).unref();
 
 // ---------------------------------------------------------------- Etiquetas <PEDIDO> y <HUMANO>
@@ -216,9 +253,11 @@ async function handleEvents(events, phone, name) {
       } catch {
         order = { raw: ev.body };
       }
-      const record = { fecha: new Date().toISOString(), telefono: phone, nombre_whatsapp: name, ...order };
+      const orderRecord = { fecha: new Date().toISOString(), telefono: phone, nombre_whatsapp: name, ...order };
+      getChat(phone).pedidos++;
+      markDirty();
       try {
-        fs.appendFileSync(ORDERS_FILE, JSON.stringify(record) + '\n');
+        fs.appendFileSync(ORDERS_FILE, JSON.stringify(orderRecord) + '\n');
       } catch (err) {
         console.error('No se pudo guardar el pedido:', err.message);
       }
@@ -276,6 +315,7 @@ const contextNotes = new Map(); // teléfono -> nota para Claude cuando el bot r
 
 const clip = (s, n = 300) => String(s ?? '').slice(0, n);
 const logHandoff = (ho, line) => {
+  markDirty();
   ho.log.push(line);
   if (ho.log.length > 40) ho.log.shift();
 };
@@ -283,6 +323,7 @@ const logHandoff = (ho, line) => {
 function endHandoff(phone) {
   const ho = handoffs.get(phone);
   handoffs.delete(phone);
+  markDirty();
   if (ho && ho.log.length) {
     contextNotes.set(
       phone,
@@ -308,6 +349,7 @@ async function startHandoff(phone, name, reason) {
   pending.set(code, { kind: 'humano', phone, name, fecha: Date.now() });
   trimPending();
   handoffs.set(phone, { code, name, since: Date.now(), log: [] });
+  markDirty();
   await notifyOwner(
     `*Atención humana #${code}* - ${name || 'Cliente'} (wa.me/${phone})\nMotivo: ${reason}\n` +
       `Respondé *#${code} tu mensaje* para escribirle vos al cliente. El bot queda en pausa con este cliente ` +
@@ -358,6 +400,7 @@ async function replyViaClaude(phone, userText, name) {
   const { clean, events } = extractTags(reply);
   if (clean) {
     await sendText(phone, clean);
+    record(phone, 'bot', clean);
     console.log(`Respuesta enviada a ${phone}`);
   }
   await handleEvents(events, phone, name);
@@ -373,6 +416,8 @@ async function handleMedia(msg, name) {
   const code = nextCode++;
   pending.set(code, { phone, name, tipo: msg.type, filename, fecha: Date.now() });
   trimPending();
+  getChat(phone).archivos++;
+  markDirty();
 
   const who = `${name || 'Cliente'} (wa.me/${phone})`;
   console.log(`Archivo recibido de ${phone}: ${msg.type} ${filename} -> revisión #${code}`);
@@ -402,7 +447,7 @@ async function handleOwnerCommand(ownerPhone, code, text) {
   if (!p) {
     await sendText(
       ownerPhone,
-      `No encuentro la revisión #${code}. Si el bot se reinició, los números empiezan de nuevo.`
+      `No encuentro la revisión #${code}. Puede ser muy vieja o el número está mal escrito.`
     );
     return;
   }
@@ -430,6 +475,7 @@ async function handleOwnerCommand(ownerPhone, code, text) {
       handoffs.set(p.phone, ho);
     }
     ho.since = Date.now();
+    record(p.phone, 'equipo', text);
     logHandoff(ho, `Equipo: ${sanitize(clip(text))}`);
     await sendText(ownerPhone, `✓ Enviado a ${p.name || 'el cliente'}. Con *#${code} bot* el bot retoma.`);
     return;
@@ -451,6 +497,145 @@ async function handleOwnerCommand(ownerPhone, code, text) {
   );
 }
 
+// ---------------------------------------------------------------- Comandos del dueño (/ayuda, /resumen, ...)
+const AR_TZ = 'America/Argentina/Buenos_Aires';
+const fmtDate = (ms) =>
+  new Date(ms).toLocaleString('es-AR', { timeZone: AR_TZ, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
+const dayKey = (ms) => new Date(ms).toLocaleDateString('en-CA', { timeZone: AR_TZ });
+const money = (n) => (Number.isFinite(Number(n)) ? '$' + Number(n).toLocaleString('es-AR') : String(n ?? '?'));
+
+function readOrders() {
+  try {
+    return fs
+      .readFileSync(ORDERS_FILE, 'utf8')
+      .split('\n')
+      .filter(Boolean)
+      .map((l) => {
+        try {
+          return JSON.parse(l);
+        } catch {
+          return null;
+        }
+      })
+      .filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+let lastChatList = []; // para poder usar "/chat 3" después de "/chats"
+
+async function sendLong(to, text) {
+  const chunks = [];
+  let cur = '';
+  for (const line of text.split('\n')) {
+    if ((cur + '\n' + line).length > 3500) {
+      chunks.push(cur);
+      cur = line;
+    } else cur = cur ? cur + '\n' + line : line;
+  }
+  if (cur) chunks.push(cur);
+  for (const c of chunks) await sendText(to, c);
+}
+
+function helpText() {
+  return (
+    '*Comandos del dueño*\n' +
+    '/resumen - cómo viene el día\n' +
+    '/pedidos - últimos pedidos (ej: /pedidos 10)\n' +
+    '/chats - últimas conversaciones (ej: /chats 15)\n' +
+    '/chat 3 - abre la conversación Nº 3 de la lista de /chats\n' +
+    '/chat 1125524505 - conversación con ese número\n\n' +
+    'Respondés a clientes con *#N tu mensaje* (los números #N llegan en los avisos).'
+  );
+}
+
+async function handleOwnerSlash(ownerPhone, body) {
+  const [cmdRaw, ...rest] = body.split(/\s+/);
+  const cmd = cmdRaw.toLowerCase();
+  const arg = rest.join(' ').trim();
+  const now = Date.now();
+
+  if (cmd === '/resumen') {
+    const hoy = dayKey(now);
+    const chats = [...histories.values()];
+    const chatsHoy = chats.filter((h) => dayKey(h.updated) === hoy).length;
+    const chats7 = chats.filter((h) => now - h.updated < 7 * 86400000).length;
+    const orders = readOrders();
+    const pedHoy = orders.filter((o) => dayKey(Date.parse(o.fecha)) === hoy);
+    const totalHoy = pedHoy.reduce((a, o) => a + (Number(o.total) || 0), 0);
+    const activos = [...handoffs.entries()].filter(([ph]) => activeHandoff(ph));
+    let t =
+      `*Resumen* (${fmtDate(now)})\n` +
+      `Conversaciones hoy: ${chatsHoy}\nÚltimos 7 días: ${chats7}\n` +
+      `Pedidos hoy: ${pedHoy.length}${pedHoy.length ? ` (${money(totalHoy)})` : ''}\nPedidos en total: ${orders.length}`;
+    if (activos.length) {
+      t += `\n\n*Esperando que atiendas (${activos.length}):*\n` +
+        activos.map(([ph, ho]) => `#${ho.code} ${ho.name || 'Cliente'} - wa.me/${ph}`).join('\n');
+    } else t += '\n\nNadie espera que lo atiendas.';
+    await sendLong(ownerPhone, t);
+    return;
+  }
+
+  if (cmd === '/pedidos') {
+    const n = Math.min(Math.max(parseInt(arg, 10) || 5, 1), 15);
+    const orders = readOrders().slice(-n).reverse();
+    if (!orders.length) {
+      await sendText(ownerPhone, 'Todavía no hay pedidos registrados.');
+      return;
+    }
+    const lines = orders.map((o) => {
+      const items = Array.isArray(o.items)
+        ? o.items.map((i) => `${i.cantidad} x ${i.producto}`).join(', ')
+        : clip(o.raw, 120);
+      return `*${fmtDate(Date.parse(o.fecha))}* ${o.cliente || o.nombre_whatsapp || 'Cliente'} (wa.me/${o.telefono})\n${items}\nTotal ${money(o.total)} - ${o.entrega ?? '-'}${o.notas ? `\nNotas: ${clip(o.notas, 150)}` : ''}`;
+    });
+    await sendLong(ownerPhone, `*Últimos ${orders.length} pedidos*\n\n` + lines.join('\n\n'));
+    return;
+  }
+
+  if (cmd === '/chats') {
+    const n = Math.min(Math.max(parseInt(arg, 10) || 10, 1), 20);
+    lastChatList = [...histories.entries()].sort((a, b) => b[1].updated - a[1].updated).slice(0, n).map(([ph]) => ph);
+    if (!lastChatList.length) {
+      await sendText(ownerPhone, 'Todavía no hay conversaciones.');
+      return;
+    }
+    const lines = lastChatList.map((ph, i) => {
+      const h = histories.get(ph);
+      const last = h.transcript[h.transcript.length - 1];
+      const marks = `${h.pedidos ? ' 🛒' : ''}${activeHandoff(ph) ? ' ✋' : ''}`;
+      return `${i + 1}. ${h.name || 'Sin nombre'} - ${ph}${marks}\n   ${fmtDate(h.updated)}${last ? ` - ${last.who}: ${clip(last.text, 70)}` : ''}`;
+    });
+    await sendLong(ownerPhone, `*Últimas conversaciones* (🛒 hizo pedido, ✋ espera que lo atiendas)\n\n` + lines.join('\n') + '\n\nAbrí una con */chat 1*.');
+    return;
+  }
+
+  if (cmd === '/chat') {
+    const digits = arg.replace(/\D/g, '');
+    let phone = null;
+    if (digits && digits.length <= 2) phone = lastChatList[Number(digits) - 1] || null;
+    else if (digits.length >= 6) {
+      const d = normAR(digits);
+      phone = [...histories.keys()].find((ph) => normAR(ph).includes(d)) || null;
+    }
+    const h = phone && histories.get(phone);
+    if (!h) {
+      await sendText(ownerPhone, 'No encontré esa conversación. Usá */chats* para ver la lista, o */chat* con el número del cliente.');
+      return;
+    }
+    const who = { cliente: 'Cliente', bot: 'Bot', equipo: 'Vos' };
+    const lines = h.transcript.slice(-25).map((e) => `[${fmtDate(e.t)}] ${who[e.who] || e.who}: ${e.text}`);
+    await sendLong(
+      ownerPhone,
+      `*${h.name || 'Sin nombre'}* (wa.me/${phone})\nPedidos: ${h.pedidos} - Archivos: ${h.archivos}\n\n${lines.join('\n') || '(sin mensajes guardados)'}\n\nPara escribirle: dejá que el bot siga, o si pidió atención usá el #N del aviso.`
+    );
+    return;
+  }
+
+  await sendText(ownerPhone, helpText());
+}
+
 async function handleMessage(msg, name) {
   const phone = msg.from;
   if (msg.type === 'reaction') return; // un "me gusta" no necesita respuesta
@@ -459,12 +644,26 @@ async function handleMessage(msg, name) {
   // Mensajes del dueño que empiezan con #número son respuestas a un archivo en revisión.
   // Cualquier otro mensaje del dueño se trata como el de un cliente más (útil para probar).
   if (msg.type === 'text' && isOwner(phone)) {
-    const m = msg.text.body.trim().match(/^#(\d+)\s*([\s\S]*)$/);
+    const body = msg.text.body.trim();
+    if (body.startsWith('/')) {
+      await handleOwnerSlash(phone, body);
+      return;
+    }
+    const m = body.match(/^#(\d+)\s*([\s\S]*)$/);
     if (m) {
       await handleOwnerCommand(phone, Number(m[1]), m[2].trim());
       return;
     }
   }
+
+  // Registro de la conversación (lo que ve el dueño con /chat)
+  const chat = getChat(phone);
+  if (name) chat.name = name;
+  if (msg.type === 'text') record(phone, 'cliente', msg.text.body);
+  else if (MEDIA_TYPES.includes(msg.type)) {
+    const media = msg[msg.type] || {};
+    record(phone, 'cliente', `(archivo: ${msg.type}${media.filename ? ' ' + media.filename : ''}${media.caption ? ' - ' + media.caption : ''})`);
+  } else record(phone, 'cliente', `(mensaje de tipo ${msg.type})`);
 
   // Si una persona está atendiendo a este cliente, el bot no contesta: se lo pasa al dueño.
   const ho = activeHandoff(phone);
@@ -484,6 +683,70 @@ async function handleMessage(msg, name) {
   }
 
   await replyViaClaude(phone, sanitize(msg.text.body), name);
+}
+
+// ---------------------------------------------------------------- Persistencia en disco
+const STATE_FILE = path.join(DATA_DIR, 'estado.json');
+let dirty = false;
+function markDirty() {
+  dirty = true;
+}
+
+function saveState() {
+  if (!dirty) return;
+  dirty = false;
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    const data = {
+      v: 1,
+      nextCode,
+      chats: [...histories.entries()],
+      pending: [...pending.entries()],
+      handoffs: [...handoffs.entries()],
+      contextNotes: [...contextNotes.entries()],
+    };
+    const tmp = STATE_FILE + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(data));
+    fs.renameSync(tmp, STATE_FILE);
+  } catch (err) {
+    dirty = true;
+    console.error('No se pudo guardar el estado:', err.message);
+  }
+}
+
+function loadState() {
+  try {
+    const data = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'));
+    const limit = Date.now() - RETENTION_MS;
+    for (const [ph, h] of data.chats || []) {
+      if (h.updated >= limit) histories.set(ph, { transcript: [], pedidos: 0, archivos: 0, lastInbound: 0, name: null, first: h.updated, ...h });
+    }
+    for (const [k, v] of data.pending || []) pending.set(k, v);
+    for (const [k, v] of data.handoffs || []) handoffs.set(k, v);
+    for (const [k, v] of data.contextNotes || []) contextNotes.set(k, v);
+    nextCode = Math.max(nextCode, data.nextCode || 1);
+    console.log(`Estado recuperado: ${histories.size} conversaciones, ${handoffs.size} en atención humana.`);
+  } catch (err) {
+    if (err.code !== 'ENOENT') console.error('No se pudo leer el estado guardado:', err.message);
+    else console.log('No hay estado guardado todavía (arranque nuevo).');
+  }
+}
+
+try {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.accessSync(DATA_DIR, fs.constants.W_OK);
+} catch (err) {
+  console.error(`AVISO: no se puede escribir en ${DATA_DIR}: ${err.message}. Las conversaciones no se van a guardar.`);
+}
+console.log(`Datos guardados en: ${DATA_DIR}`);
+loadState();
+setInterval(saveState, 5000).unref();
+for (const sig of ['SIGTERM', 'SIGINT']) {
+  process.on(sig, () => {
+    dirty = true;
+    saveState();
+    process.exit(0);
+  });
 }
 
 // ---------------------------------------------------------------- Servidor web
@@ -525,7 +788,7 @@ function privacyHtml() {
 <p>Para prestar el servicio usamos proveedores que tratan datos por nuestra cuenta: Meta (plataforma WhatsApp Business, que transporta los mensajes), Render (alojamiento del servidor) y Anthropic (procesamiento del texto de la conversación para generar las respuestas automáticas). No compartimos tus datos con otros terceros salvo obligación legal.</p>
 
 <h2>6. Cuánto tiempo los conservamos</h2>
-<p>Conservamos los datos de los pedidos mientras sean necesarios para gestionar la venta y cumplir obligaciones legales. El historial de la conversación que usa el asistente se mantiene solo temporalmente en el servidor.</p>
+<p>Conservamos los datos de los pedidos mientras sean necesarios para gestionar la venta y cumplir obligaciones legales. El historial de la conversación se conserva en el servidor hasta ${RETENTION_DAYS} días desde el último mensaje, para poder retomar la atención.</p>
 
 <h2>7. Tus derechos y cómo eliminar tus datos</h2>
 <p>Podés solicitar el acceso, la rectificación o la eliminación de tus datos ${contacto}, indicando el número de teléfono con el que nos escribiste. Procesamos las solicitudes en un plazo razonable. Conforme a la Ley 25.326 de Protección de Datos Personales de la República Argentina, la Agencia de Acceso a la Información Pública es el órgano de control y atiende las denuncias y reclamos relacionados con el incumplimiento de las normas de protección de datos personales.</p>
