@@ -1,35 +1,241 @@
 {
-  "_nota": "DATOS DE EJEMPLO: reemplazá todo por la información real de tu negocio. El bot solo usa lo que está acá.",
+  "_nota": "Catálogo de CintaPersonalizada. Precios en pesos argentinos, sin IVA. Se editan en tabla_de_precios.precios.",
   "negocio": {
     "nombre": "CintaPersonalizada",
-    "descripcion": "EJEMPLO: Fabricamos cintas personalizadas con tu diseño, logo o texto.",
-    "horario_atencion": "EJEMPLO: Lunes a viernes de 9 a 18 hs",
-    "envios": "EJEMPLO: Enviamos a todo el país por correo. Envío a cargo del cliente, se coordina al cerrar el pedido.",
-    "formas_de_pago": "EJEMPLO: Transferencia bancaria o Mercado Pago. Se pide el 50% de seña para empezar a producir.",
-    "tiempo_de_produccion": "EJEMPLO: 5 a 7 días hábiles desde que se aprueba el diseño.",
-    "datos_para_pedido": "Nombre, producto y cantidad, texto o diseño a imprimir, forma de entrega (envío o retiro), localidad y forma de pago."
+    "descripcion": "Fabricamos cintas adhesivas y cintas de embalaje personalizadas con el logo o diseño del cliente, impresas en nuestro taller por flexografía. Atendemos desde emprendedores y PyMEs hasta e-commerce y logística.",
+    "horario_atencion": "Lunes a sábado de 9 a 21 hs",
+    "local": "Remedios 3528, C1407HJF, Ciudad Autónoma de Buenos Aires",
+    "datos_para_pedido": "nombre o empresa, ancho y largo del rollo, fondo (transparente o blanco), cantidad de rollos (36, 72 o 108), colores de impresión (hasta 3), el logo o diseño en PDF, forma de entrega (retiro, CABA, GBA o interior del país) y si necesita factura"
   },
+  "entregas": {
+    "retiro_por_el_local": "Se retira por el local: Remedios 3528, C1407HJF, Ciudad Autónoma de Buenos Aires.",
+    "caba": "En CABA se envía en moto y el envío lo pagamos nosotros (sin costo para el cliente).",
+    "gba": "El envío a GBA lo coordina una persona del equipo directamente con el cliente.",
+    "interior_del_pais": "Al interior del país se envía por el expreso o transporte que elija el cliente, y el envío lo paga el cliente."
+  },
+  "pagos": {
+    "medio": "Únicamente transferencia.",
+    "esquema": "50% para empezar a producir el pedido y 50% contra entrega.",
+    "interior_del_pais": "En envíos al interior, como el expreso no cobra al entregar, el 50% restante se transfiere antes del despacho.",
+    "datos_para_transferir": {
+      "alias": "packcin.impresiones",
+      "cvu": "0000003100045907825549",
+      "titular": "Bruno Molinari"
+    },
+    "comprobante": "Pedirle al cliente que mande el comprobante de la transferencia como archivo. Lo verifica el equipo antes de arrancar la producción."
+  },
+  "produccion": {
+    "tiempo": "15 días desde que se confirma el pedido (diseño aprobado y 50% acreditado).",
+    "diseno": "El cliente manda su logo o diseño, idealmente en PDF vectorial (también sirven AI, SVG, EPS o PNG de alta resolución). Antes de producir se envía un boceto digital para que el cliente lo apruebe. El boceto se envía dentro de las 24 hs hábiles.",
+    "matriz_de_impresion": "La matriz (polímero) de impresión está incluida en el precio: no se cobra aparte."
+  },
+  "cambios_y_devoluciones": "Solo se habla de un cambio o devolución si el producto no funciona. Lo resuelve una persona del equipo.",
+  "reglas_del_negocio": [
+    "Los precios son en pesos argentinos y NO incluyen IVA. Solo si el cliente pide factura, se suma el 21% de IVA al total y se lo aclaramos. Si no pide factura, no menciones el IVA.",
+    "Usá únicamente los precios de tabla_de_precios. Nunca calcules con otros valores, no hagas descuentos, no regales envíos ni muestras, y no hables del dólar ni de conversiones de moneda. Si preguntan si los precios cambian, decí que se actualizan periódicamente y que el cotizado es el vigente.",
+    "Cotizá con la fila exacta de la tabla (ancho, largo, fondo y cantidad de rollos). Mostrá cantidad de rollos, precio por rollo y total. El total de la tabla es el valor que vale: el precio por rollo está redondeado y puede diferir por unos pesos al multiplicar.",
+    "Se cotizan solo estas combinaciones, en fondo transparente o blanco y en 36, 72 o 108 rollos: 24 mm x 50 m, 48 mm x 50 m y 48 mm x 100 m. Cada pedido es de una sola combinación. Los rollos de 24 mm solo se hacen de 50 m: no fabricamos 24 mm x 100 m (si lo piden, decilo y ofrecé 24 mm x 50 m o 48 mm x 100 m). Cualquier otra cosa (ancho de 72 mm, cinta kraft, otras cantidades, más de 108 rollos, mezclar combinaciones, otros productos) no se cotiza: decí que lo cotiza una persona y agregá <HUMANO>.",
+    "Hasta 3 colores de impresión sin costo extra de matriz. Los colores se pueden definir en Pantone.",
+    "Datos para transferir (alias, CVU y titular): pasalos solo cuando el cliente confirmó el pedido. Aclará el 50% para empezar a producir y el 50% contra entrega, y pedí el comprobante de la transferencia como archivo. El pago es únicamente por transferencia.",
+    "Entrega: preguntá si retira por el local, si está en CABA, en GBA o en el interior del país, y explicá según entregas. Para GBA decile que una persona del equipo coordina el envío con él, seguí con el pedido (no uses <HUMANO> por esto) y en \"entrega\" del pedido escribí \"GBA - coordinar con una persona\".",
+    "Plazo de producción: 15 días desde que se confirma el pedido. No prometas una fecha exacta de entrega, ni stock inmediato, ni urgencias o plazos menores.",
+    "Si el cliente manda su logo o diseño, lo revisa el equipo y le enviamos un boceto para aprobar antes de producir. No opines sobre la calidad del archivo.",
+    "Cambios o devoluciones: solo si el producto no funciona. Si lo pide, agregá <HUMANO>.",
+    "Vendemos solamente cintas adhesivas y de embalaje personalizadas. Si piden otra cosa, decí que por ahora no la trabajamos."
+  ],
   "productos": [
     {
-      "nombre": "EJEMPLO - Cinta personalizada 1 color",
-      "descripcion": "Cinta de 20 mm con impresión de un color.",
-      "precio_unitario": 1500,
-      "moneda": "ARS",
-      "minimo": 50
+      "nombre": "Cinta adhesiva personalizada con logo",
+      "descripcion": "Cinta de polipropileno BOPP con adhesivo acrílico base agua, impresa con el logo del cliente hasta en 3 colores. Ideal para e-commerce, emprendedores y PyMEs. El adhesivo acrílico se retira limpio de superficies limpias."
     },
     {
-      "nombre": "EJEMPLO - Cinta personalizada full color",
-      "descripcion": "Cinta de 20 mm con impresión a todo color.",
-      "precio_unitario": 2200,
-      "moneda": "ARS",
-      "minimo": 50
-    },
-    {
-      "nombre": "EJEMPLO - Cinta con broche y cordón",
-      "descripcion": "Cinta de 20 mm con broche metálico y cordón, ideal para credenciales.",
-      "precio_unitario": 2800,
-      "moneda": "ARS",
-      "minimo": 30
+      "nombre": "Cinta de embalaje personalizada",
+      "descripcion": "Cinta BOPP de alta resistencia con adhesivo acrílico de alta retención, apta para cadena de frío y humedad. El ancho de 48 mm es el estándar para e-commerce y logística y sirve para la mayoría de las cajas."
     }
-  ]
+  ],
+  "opciones_disponibles": {
+    "combinaciones_de_ancho_y_largo": [
+      "24 mm x 50 m",
+      "48 mm x 50 m",
+      "48 mm x 100 m"
+    ],
+    "fondos": [
+      "transparente",
+      "blanco"
+    ],
+    "fondo_nota": "El fondo blanco da más contraste; el transparente hace que el logo se vea flotando sobre el cartón.",
+    "colores_de_impresion": "Hasta 3 colores en tinta plana, con posibilidad de definirlos en Pantone.",
+    "cantidades": "Se vende por caja de 36 rollos: 36 (1 caja), 72 (2 cajas) o 108 rollos (3 cajas). Cuantos más rollos, menor el precio por rollo.",
+    "no_se_fabrica": "Rollos de 24 mm x 100 m.",
+    "a_consultar": "Ancho de 72 mm (para cajas grandes o pesadas): lo cotiza una persona."
+  },
+  "tabla_de_precios": {
+    "moneda": "ARS (pesos argentinos)",
+    "iva": "No incluido",
+    "aplica_a": "Ambos productos (cinta adhesiva y cinta de embalaje)",
+    "precios": [
+      {
+        "ancho_mm": 24,
+        "largo_m": 50,
+        "fondo": "transparente",
+        "rollos": 36,
+        "cajas": 1,
+        "precio_por_rollo_ars": 3705,
+        "total_ars": 133380
+      },
+      {
+        "ancho_mm": 24,
+        "largo_m": 50,
+        "fondo": "blanco",
+        "rollos": 36,
+        "cajas": 1,
+        "precio_por_rollo_ars": 4539,
+        "total_ars": 163400
+      },
+      {
+        "ancho_mm": 24,
+        "largo_m": 50,
+        "fondo": "transparente",
+        "rollos": 72,
+        "cajas": 2,
+        "precio_por_rollo_ars": 3044,
+        "total_ars": 219168
+      },
+      {
+        "ancho_mm": 24,
+        "largo_m": 50,
+        "fondo": "blanco",
+        "rollos": 72,
+        "cajas": 2,
+        "precio_por_rollo_ars": 3378,
+        "total_ars": 243200
+      },
+      {
+        "ancho_mm": 24,
+        "largo_m": 50,
+        "fondo": "transparente",
+        "rollos": 108,
+        "cajas": 3,
+        "precio_por_rollo_ars": 2174,
+        "total_ars": 234792
+      },
+      {
+        "ancho_mm": 24,
+        "largo_m": 50,
+        "fondo": "blanco",
+        "rollos": 108,
+        "cajas": 3,
+        "precio_por_rollo_ars": 2918,
+        "total_ars": 315187
+      },
+      {
+        "ancho_mm": 48,
+        "largo_m": 50,
+        "fondo": "transparente",
+        "rollos": 36,
+        "cajas": 1,
+        "precio_por_rollo_ars": 5547,
+        "total_ars": 199692
+      },
+      {
+        "ancho_mm": 48,
+        "largo_m": 50,
+        "fondo": "blanco",
+        "rollos": 36,
+        "cajas": 1,
+        "precio_por_rollo_ars": 7917,
+        "total_ars": 285000
+      },
+      {
+        "ancho_mm": 48,
+        "largo_m": 50,
+        "fondo": "transparente",
+        "rollos": 72,
+        "cajas": 2,
+        "precio_por_rollo_ars": 4561,
+        "total_ars": 328392
+      },
+      {
+        "ancho_mm": 48,
+        "largo_m": 50,
+        "fondo": "blanco",
+        "rollos": 72,
+        "cajas": 2,
+        "precio_por_rollo_ars": 5531,
+        "total_ars": 398240
+      },
+      {
+        "ancho_mm": 48,
+        "largo_m": 50,
+        "fondo": "transparente",
+        "rollos": 108,
+        "cajas": 3,
+        "precio_por_rollo_ars": 3329,
+        "total_ars": 359532
+      },
+      {
+        "ancho_mm": 48,
+        "largo_m": 50,
+        "fondo": "blanco",
+        "rollos": 108,
+        "cajas": 3,
+        "precio_por_rollo_ars": 4226,
+        "total_ars": 456365
+      },
+      {
+        "ancho_mm": 48,
+        "largo_m": 100,
+        "fondo": "transparente",
+        "rollos": 36,
+        "cajas": 1,
+        "precio_por_rollo_ars": 8363,
+        "total_ars": 301068
+      },
+      {
+        "ancho_mm": 48,
+        "largo_m": 100,
+        "fondo": "blanco",
+        "rollos": 36,
+        "cajas": 1,
+        "precio_por_rollo_ars": 13406,
+        "total_ars": 482600
+      },
+      {
+        "ancho_mm": 48,
+        "largo_m": 100,
+        "fondo": "transparente",
+        "rollos": 72,
+        "cajas": 2,
+        "precio_por_rollo_ars": 7053,
+        "total_ars": 507816
+      },
+      {
+        "ancho_mm": 48,
+        "largo_m": 100,
+        "fondo": "blanco",
+        "rollos": 72,
+        "cajas": 2,
+        "precio_por_rollo_ars": 9373,
+        "total_ars": 674880
+      },
+      {
+        "ancho_mm": 48,
+        "largo_m": 100,
+        "fondo": "transparente",
+        "rollos": 108,
+        "cajas": 3,
+        "precio_por_rollo_ars": 5171,
+        "total_ars": 558468
+      },
+      {
+        "ancho_mm": 48,
+        "largo_m": 100,
+        "fondo": "blanco",
+        "rollos": 108,
+        "cajas": 3,
+        "precio_por_rollo_ars": 7387,
+        "total_ars": 797818
+      }
+    ]
+  }
 }
