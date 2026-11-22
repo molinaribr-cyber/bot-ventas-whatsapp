@@ -916,7 +916,7 @@ input[type=search]{width:100%;padding:10px 12px;border:1px solid #ccd0d5;border-
 .cliente{background:#fff;align-self:flex-start}.bot{background:#d9fdd3;align-self:flex-end}.equipo{background:#cfe9ff;align-self:flex-end}
 table{width:100%;border-collapse:collapse;background:#fff;border-radius:10px;overflow:hidden;font-size:14px}th,td{padding:8px 10px;text-align:left;border-bottom:1px solid #eee;vertical-align:top}th{background:#fafafa}
 .wrap{overflow-x:auto}.muted{color:#666}
-</style></head><body><header><b>${esc(catalog.negocio.nombre)}</b><a href="/panel">Resumen</a><a href="/panel/pedidos">Pedidos</a></header><main>${body}</main></body></html>`;
+</style></head><body><header><b>${esc(catalog.negocio.nombre)}</b><a href="/panel">Resumen</a><a href="/panel/pedidos">Pedidos</a><a href="/panel/exportar">Exportar</a></header><main>${body}</main></body></html>`;
 }
 
 app.get('/panel', panelAuth, (_req, res) => {
@@ -964,6 +964,25 @@ app.get('/panel/chat/:phone', panelAuth, (req, res) => {
 <p class="muted">${esc(ph)} · Pedidos: ${h.pedidos} · Archivos: ${h.archivos} · <a href="https://wa.me/${esc(ph)}">abrir en WhatsApp</a></p>
 <div class="msgs">${msgs || '<p class="muted">Sin mensajes guardados.</p>'}</div>`;
   res.type('html').send(panelPage(h.name || ph, html));
+});
+
+
+// Descarga de conversaciones en texto, anonimizadas (sin nombres ni teléfonos), para analizar cómo responde el bot.
+app.get('/panel/exportar', panelAuth, (req, res) => {
+  const dias = Math.min(Math.max(parseInt(req.query.dias, 10) || 30, 1), 90);
+  const limit = Date.now() - dias * 86400000;
+  const mask = (t) => String(t).replace(/\d[\d\s().-]{6,}\d/g, '[número]');
+  const who = { cliente: 'Cliente', bot: 'Bot', equipo: 'Dueño' };
+  const chats = [...histories.values()].filter((h) => h.updated >= limit).sort((a, b) => a.first - b.first);
+  let out = `Conversaciones de los últimos ${dias} días (${chats.length}). Teléfonos y nombres anonimizados.\n\n`;
+  chats.forEach((h, i) => {
+    out += `=== Conversación ${i + 1} · pedidos: ${h.pedidos} · archivos: ${h.archivos} · ${fmtDate(h.first)} ===\n`;
+    for (const e of h.transcript) out += `[${fmtDate(e.t)}] ${who[e.who] || e.who}: ${mask(e.text)}\n`;
+    out += '\n';
+  });
+  res
+    .set({ 'Content-Type': 'text/plain; charset=utf-8', 'Content-Disposition': 'attachment; filename="conversaciones.txt"' })
+    .send(out);
 });
 
 app.get('/panel/pedidos', panelAuth, (_req, res) => {
