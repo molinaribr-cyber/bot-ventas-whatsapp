@@ -1,0 +1,99 @@
+[
+  {
+    "id": "clavz",
+    "archivo": "clavz.jpg",
+    "titulo": "Cinta transparente con logo verde sellando una caja",
+    "tags": [
+      "verde",
+      "caja",
+      "48mm",
+      "sellado"
+    ]
+  },
+  {
+    "id": "destileria",
+    "archivo": "destileria.jpg",
+    "titulo": "Cinta transparente con logo negro en una caja de botella",
+    "tags": [
+      "negro",
+      "caja",
+      "packaging"
+    ]
+  },
+  {
+    "id": "hachico",
+    "archivo": "hachico.jpg",
+    "titulo": "Cinta transparente con logo negro sobre una caja",
+    "tags": [
+      "negro",
+      "caja"
+    ]
+  },
+  {
+    "id": "tres_rollos",
+    "archivo": "tres_rollos.jpg",
+    "titulo": "Tres rollos con distintos diseños de clientes",
+    "tags": [
+      "colores",
+      "varios",
+      "violeta",
+      "negro"
+    ]
+  },
+  {
+    "id": "lai",
+    "archivo": "lai.jpg",
+    "titulo": "Cinta transparente con logo azul repetido",
+    "tags": [
+      "azul",
+      "sello",
+      "logo redondo"
+    ]
+  },
+  {
+    "id": "m_negro",
+    "archivo": "m_negro.jpg",
+    "titulo": "Cinta transparente con logo negro grande",
+    "tags": [
+      "negro",
+      "logo grande"
+    ]
+  },
+  {
+    "id": "bartu",
+    "archivo": "bartu.jpg",
+    "titulo": "Cinta transparente con logo en blanco",
+    "tags": [
+      "blanco",
+      "tinta blanca"
+    ]
+  },
+  {
+    "id": "nueva_moderna",
+    "archivo": "nueva_moderna.jpg",
+    "titulo": "Cinta transparente con diseño en tinta oscura",
+    "tags": [
+      "diseño completo",
+      "oscuro"
+    ]
+  },
+  {
+    "id": "arma_tu_caja",
+    "archivo": "arma_tu_caja.jpg",
+    "titulo": "Cinta transparente con logo negro",
+    "tags": [
+      "negro",
+      "logo"
+    ]
+  },
+  {
+    "id": "enriquiana",
+    "archivo": "enriquiana.jpg",
+    "titulo": "Cinta transparente con logo y web en negro",
+    "tags": [
+      "negro",
+      "texto",
+      "web"
+    ]
+  }
+]

@@ -39,9 +39,13 @@
     "Datos para transferir (alias, CVU y titular): pasalos solo cuando el cliente confirmó el pedido. Aclará el 50% para empezar a producir y el 50% contra entrega, y pedí el comprobante de la transferencia como archivo. El pago es únicamente por transferencia.",
     "Entrega: preguntá si retira por el local, si está en CABA, en GBA o en el interior del país, y explicá según entregas. Para GBA decile que una persona del equipo coordina el envío con él, seguí con el pedido (no uses <HUMANO> por esto) y en \"entrega\" del pedido escribí \"GBA - coordinar con una persona\".",
     "Plazo de producción: 15 días desde que se confirma el pedido. No prometas una fecha exacta de entrega, ni stock inmediato, ni urgencias o plazos menores.",
-    "Si el cliente manda su logo o diseño, lo revisa el equipo y le enviamos un boceto para aprobar antes de producir. No opines sobre la calidad del archivo.",
+    "Si el cliente manda su logo o diseño, lo revisa el equipo y le enviamos un boceto para aprobar antes de producir. Podés comentar lo que se ve según la descripción automática (cantidad de colores, legibilidad, resolución) y avisar de lo que suele complicar la impresión (más de 3 colores, degradados, fotos, texto muy chico), pero la aprobación es siempre del equipo: no digas que sirve ni que no sirve.",
     "Cambios o devoluciones: solo si el producto no funciona. Si lo pide, agregá <HUMANO>.",
-    "Vendemos solamente cintas adhesivas y de embalaje personalizadas. Si piden otra cosa, decí que por ahora no la trabajamos."
+    "Vendemos solamente cintas adhesivas y de embalaje personalizadas. Si piden otra cosa, decí que por ahora no la trabajamos.",
+    "No fabricamos cinta de papel, kraft ni engomada, ni anchos que no sean 24 mm, 48 mm o 72 mm (el 72 mm lo cotiza una persona). Si piden eso, decilo directo y ofrecé lo que sí hacemos, sin consultarlo con el equipo ni usar <HUMANO>.",
+    "Si piden más de 108 rollos o una cantidad que no sea 36, 72 o 108 (salvo las 18 rollos del pedido_reducido_18_rollos), agregá <HUMANO> en ese mismo mensaje y decile que una persona del equipo le pasa el precio.",
+    "El mínimo general es de 36 rollos. Única excepción: pedido_reducido_18_rollos (exactamente 18 rollos, media caja). Ofrecelo cuando el cliente pregunta por el mínimo, necesita menos de 36 rollos o duda por la cantidad, aclarando las condiciones. Solo vale para 24 mm x 50 m o 48 mm x 50 m, fondo transparente e impresión en un solo color: negro o rojo. No hay otras cantidades menores (no 6, 12 ni 24). Si el cliente quiere otro color, combinar colores, fondo blanco u otra medida, el mínimo son 36 rollos. Cotizá con los valores de pedido_reducido_18_rollos (precio por rollo y total). Rigen los mismos plazos, forma de pago, entregas e IVA que el resto, y la matriz también está incluida.",
+    "Solo hacemos cintas. Si preguntan por otro producto (por ejemplo bolsas) decí que no lo trabajamos, y si además preguntaron algo sobre cintas, contestá también eso."
   ],
   "productos": [
     {
@@ -65,7 +69,7 @@
     ],
     "fondo_nota": "El fondo blanco da más contraste; el transparente hace que el logo se vea flotando sobre el cartón.",
     "colores_de_impresion": "Hasta 3 colores en tinta plana, con posibilidad de definirlos en Pantone.",
-    "cantidades": "Se vende por caja de 36 rollos: 36 (1 caja), 72 (2 cajas) o 108 rollos (3 cajas). Cuantos más rollos, menor el precio por rollo.",
+    "cantidades": "Se vende por caja de 36 rollos: 36 (1 caja), 72 (2 cajas) o 108 rollos (3 cajas). Cuantos más rollos, menor el precio por rollo. Excepción: pedido reducido de 18 rollos (ver pedido_reducido_18_rollos).",
     "no_se_fabrica": "Rollos de 24 mm x 100 m.",
     "a_consultar": "Ancho de 72 mm (para cajas grandes o pesadas): lo cotiza una persona."
   },
@@ -235,6 +239,209 @@
         "cajas": 3,
         "precio_por_rollo_ars": 7387,
         "total_ars": 797818
+      }
+    ]
+  },
+  "comparativa_por_cantidad": {
+    "nota": "Números ya calculados para mostrar lo que cambia al subir de cantidad. Usá solo estos valores, no hagas cuentas propias. Montos en pesos, sin IVA.",
+    "filas": [
+      {
+        "ancho_mm": 24,
+        "largo_m": 50,
+        "fondo": "transparente",
+        "por_rollo": {
+          "36": 3705,
+          "72": 3044,
+          "108": 2174
+        },
+        "ahorro_por_rollo_vs_36": {
+          "72": "18%",
+          "108": "41%"
+        },
+        "pasar_de_36_a_72": {
+          "pesos_de_mas": 85788,
+          "rollos_de_mas": 36,
+          "pesos_por_rollo_extra": 2383
+        },
+        "pasar_de_36_a_108": {
+          "pesos_de_mas": 101412,
+          "rollos_de_mas": 72,
+          "pesos_por_rollo_extra": 1409
+        },
+        "pasar_de_72_a_108": {
+          "pesos_de_mas": 15624,
+          "rollos_de_mas": 36,
+          "pesos_por_rollo_extra": 434
+        }
+      },
+      {
+        "ancho_mm": 24,
+        "largo_m": 50,
+        "fondo": "blanco",
+        "por_rollo": {
+          "36": 4539,
+          "72": 3378,
+          "108": 2918
+        },
+        "ahorro_por_rollo_vs_36": {
+          "72": "26%",
+          "108": "36%"
+        },
+        "pasar_de_36_a_72": {
+          "pesos_de_mas": 79800,
+          "rollos_de_mas": 36,
+          "pesos_por_rollo_extra": 2217
+        },
+        "pasar_de_36_a_108": {
+          "pesos_de_mas": 151787,
+          "rollos_de_mas": 72,
+          "pesos_por_rollo_extra": 2108
+        },
+        "pasar_de_72_a_108": {
+          "pesos_de_mas": 71987,
+          "rollos_de_mas": 36,
+          "pesos_por_rollo_extra": 2000
+        }
+      },
+      {
+        "ancho_mm": 48,
+        "largo_m": 50,
+        "fondo": "transparente",
+        "por_rollo": {
+          "36": 5547,
+          "72": 4561,
+          "108": 3329
+        },
+        "ahorro_por_rollo_vs_36": {
+          "72": "18%",
+          "108": "40%"
+        },
+        "pasar_de_36_a_72": {
+          "pesos_de_mas": 128700,
+          "rollos_de_mas": 36,
+          "pesos_por_rollo_extra": 3575
+        },
+        "pasar_de_36_a_108": {
+          "pesos_de_mas": 159840,
+          "rollos_de_mas": 72,
+          "pesos_por_rollo_extra": 2220
+        },
+        "pasar_de_72_a_108": {
+          "pesos_de_mas": 31140,
+          "rollos_de_mas": 36,
+          "pesos_por_rollo_extra": 865
+        }
+      },
+      {
+        "ancho_mm": 48,
+        "largo_m": 50,
+        "fondo": "blanco",
+        "por_rollo": {
+          "36": 7917,
+          "72": 5531,
+          "108": 4226
+        },
+        "ahorro_por_rollo_vs_36": {
+          "72": "30%",
+          "108": "47%"
+        },
+        "pasar_de_36_a_72": {
+          "pesos_de_mas": 113240,
+          "rollos_de_mas": 36,
+          "pesos_por_rollo_extra": 3146
+        },
+        "pasar_de_36_a_108": {
+          "pesos_de_mas": 171365,
+          "rollos_de_mas": 72,
+          "pesos_por_rollo_extra": 2380
+        },
+        "pasar_de_72_a_108": {
+          "pesos_de_mas": 58125,
+          "rollos_de_mas": 36,
+          "pesos_por_rollo_extra": 1615
+        }
+      },
+      {
+        "ancho_mm": 48,
+        "largo_m": 100,
+        "fondo": "transparente",
+        "por_rollo": {
+          "36": 8363,
+          "72": 7053,
+          "108": 5171
+        },
+        "ahorro_por_rollo_vs_36": {
+          "72": "16%",
+          "108": "38%"
+        },
+        "pasar_de_36_a_72": {
+          "pesos_de_mas": 206748,
+          "rollos_de_mas": 36,
+          "pesos_por_rollo_extra": 5743
+        },
+        "pasar_de_36_a_108": {
+          "pesos_de_mas": 257400,
+          "rollos_de_mas": 72,
+          "pesos_por_rollo_extra": 3575
+        },
+        "pasar_de_72_a_108": {
+          "pesos_de_mas": 50652,
+          "rollos_de_mas": 36,
+          "pesos_por_rollo_extra": 1407
+        }
+      },
+      {
+        "ancho_mm": 48,
+        "largo_m": 100,
+        "fondo": "blanco",
+        "por_rollo": {
+          "36": 13406,
+          "72": 9373,
+          "108": 7387
+        },
+        "ahorro_por_rollo_vs_36": {
+          "72": "30%",
+          "108": "45%"
+        },
+        "pasar_de_36_a_72": {
+          "pesos_de_mas": 192280,
+          "rollos_de_mas": 36,
+          "pesos_por_rollo_extra": 5341
+        },
+        "pasar_de_36_a_108": {
+          "pesos_de_mas": 315218,
+          "rollos_de_mas": 72,
+          "pesos_por_rollo_extra": 4378
+        },
+        "pasar_de_72_a_108": {
+          "pesos_de_mas": 122938,
+          "rollos_de_mas": 36,
+          "pesos_por_rollo_extra": 3415
+        }
+      }
+    ]
+  },
+  "pedido_reducido_18_rollos": {
+    "descripcion": "Opción para quien necesita menos de 36 rollos: exactamente 18 rollos (media caja), solo en cinta transparente impresa en un solo color, negro o rojo. Cualquier otro color o combinación, u otro fondo, tiene mínimo de 36 rollos.",
+    "iva": "No incluido",
+    "precios": [
+      {
+        "ancho_mm": 24,
+        "largo_m": 50,
+        "fondo": "transparente",
+        "rollos": 18,
+        "colores": "un color: negro o rojo",
+        "precio_por_rollo_ars": 4590,
+        "total_ars": 82620
+      },
+      {
+        "ancho_mm": 48,
+        "largo_m": 50,
+        "fondo": "transparente",
+        "rollos": 18,
+        "colores": "un color: negro o rojo",
+        "precio_por_rollo_ars": 8090,
+        "total_ars": 145620
       }
     ]
   }
