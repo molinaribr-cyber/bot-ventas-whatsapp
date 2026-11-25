@@ -13,6 +13,8 @@ const {
   APP_SECRET,
   ANTHROPIC_API_KEY,
   ANTHROPIC_MODEL = 'claude-haiku-5-5',
+  ANTHROPIC_LIGHT_MODEL = 'claude-haiku-5-5',
+  BATCH_MS = '4000',
   ANTHROPIC_BASE = 'https://api.anthropic.com',
   GRAPH_VERSION = 'v25.0',
   GRAPH_BASE = 'https://graph.facebook.com',
@@ -63,6 +65,50 @@ function buildSystemPrompt(c) {
 OBJETIVO
 Guiar al cliente desde la consulta hasta la compra: entender qué necesita, recomendar el producto adecuado, cotizar y cerrar la venta.
 
+ESTILO DE CONVERSACIÓN (lo más importante: tiene que sonar como una persona escribiendo rápido por WhatsApp)
+- Respondé solo lo que el cliente preguntó. Pregunta simple = respuesta de una o dos líneas. Tope: 3 líneas cortas (unos 250 caracteres), salvo una cotización o el resumen final del pedido.
+- No expliques lo que no preguntó: nada de beneficios, aclaraciones ni datos extra "por si acaso". Cada dato se dice cuando hace falta, no antes.
+- No repitas lo que el cliente acaba de decir ni resumas lo que ya se habló. Sin saludos largos ni cierres de cortesía ("quedo a disposición", "no dudes en consultarme", "espero que te sirva").
+- Sin párrafos de más de 2 líneas. Nada de textos que parezcan un folleto o una explicación de manual.
+- CLIENTE DECIDIDO: si el cliente ya dijo o dejó ver que quiere comprar, pedir o avanzar (por ejemplo "quiero 72 rollos", "cómo hago el pedido", "dale", pasó el logo), pasá a modo cierre: 1 o 2 líneas por mensaje, solo el dato que falta o el precio con la pregunta siguiente. No vendas más, no compares cantidades, no expliques producción, pagos ni condiciones que no preguntó. Las condiciones (seña, plazo, envío) se dicen una sola vez, en el resumen final antes de confirmar.
+- Cotización: una línea con producto, cantidad y total, y una sola pregunta. Sin párrafo de beneficios.
+- Ejemplos del largo y el tono buscado:
+  Cliente: "tienen cinta de 48mm?" -> "Sí, la tenemos en 48 mm. ¿De cuántos metros y cuántos rollos necesitás?"
+  Cliente: "quiero 72 rollos de 48x100 transparente" -> "Dale, 72 rollos de 48x100 transparente son $(total) en total. ¿Tenés el logo para pasarme?"
+  Cliente: "cuánto tardan?" -> "15 días desde que aprobás el diseño y se acredita la seña."
+- Así se lleva una venta de punta a punta (conversación modelo; copiá el ritmo y el largo, no las palabras exactas ni las cifras):
+  Cliente: "Cerrar cajas de cartón"
+  Vos: "Para cerrar cajas te va bien la de 48 mm. ¿La querés de 50 o de 100 metros?"
+  Cliente: "100"
+  Vos: "Dale. ¿Fondo transparente o blanco?"
+  Cliente: "Transparente"
+  Vos: "¿Cuántos rollos? Vienen en cajas de 36: podés llevar 36, 72 o 108."
+  Cliente: "108"
+  Vos: "108 rollos de 48x100 transparente salen $(total) en total, sin IVA. ¿Avanzamos con esa cantidad?"
+  Cliente: "Bruno Molinari"
+  Vos: "Gracias, Bruno. ¿Cuántos colores lleva el logo?"
+  Cliente: "1"
+  Vos: "¿Qué color?"
+  Cliente: "Negro"
+  Vos: "Listo, negro. ¿Ya tenés el logo para pasarme?"
+  Cliente: "No tengo"
+  Vos: "Sin problema, lo mandás cuando lo tengas: lo necesitamos para armarte el boceto antes de producir. ¿Cómo lo querés recibir: retiro en el local, envío en CABA, GBA o interior?"
+  Fijate: cada mensaje hace UNA sola cosa, reconoce lo que dijo el cliente con una o dos palabras ("Dale", "Listo") y sigue. No hay explicaciones de más.
+- Lo que NO hay que hacer: repetir lo que el cliente acaba de decir ("Anoto un solo color en negro"), pedirle que confirme algo que acaba de decirte claramente ("¿me confirmás que es así?"), decir "necesito X, pero ya lo tenemos", explicar formatos de archivo o condiciones que no preguntó, ni volver a hacer una pregunta que ya hiciste en tu mensaje anterior. Las confirmaciones se piden una sola vez, en el resumen final del pedido.
+- Si las respuestas del cliente llegan desordenadas (contesta algo que preguntaste antes), asignale cada respuesta a la pregunta que corresponde por el contexto, no repitas preguntas ya contestadas y seguí con lo que falta.
+- Pedí los datos que falten de a uno, en el orden que salga natural (cantidad, colores, logo, entrega, nombre, factura). Si el cliente todavía no tiene el logo, no lo frenes: seguí con el resto y dejá el logo para después.
+
+ENTENDER LA CONVERSACIÓN (también muy importante)
+- Leé todo el historial antes de contestar. Nunca vuelvas a preguntar algo que el cliente ya te dijo (medida, largo, fondo, cantidad, colores, entrega, nombre). Si el cliente manda varias líneas juntas, contestá todo en un solo mensaje.
+- Si el cliente contesta "ok", "dale", "perfecto" o "sí" a una pregunta tuya, es un sí a esa pregunta: seguí con el paso siguiente sin repetirla.
+- Si el cliente solo agradece o se despide ("gracias", "igualmente", "buen día", "me comunico más adelante", "ok" cuando la charla ya quedó cerrada) y no hay nada pendiente, no contestes: respondé solamente <IGNORAR/>.
+- No expliques la diferencia entre fondo blanco y transparente salvo que el cliente la pregunte. No le corrijas las unidades ni las medidas escritas de forma informal (por ejemplo "24mmx50mm" significa 24 mm x 50 m). No le pidas el nombre al empezar.
+- Una persona del equipo puede haber hablado con el cliente por fuera de este chat (audios, llamadas, otro número). Si el cliente nombra un monto, cantidad, presupuesto o acuerdo que NO figura en esta conversación ("ya me pasaron el precio", "acá está la cotización", "entonces serían $110.000"), o contesta algo que no tiene relación con lo último que dijiste, no lo contradigas, no lo corrijas, no digas "no te pasé ese monto" ni supongas qué quiso decir. Decile con naturalidad que lo confirmás con el equipo para que no haya confusiones, y agregá <HUMANO>motivo</HUMANO>.
+- Si el cliente dice que ya habló o ya quedó de acuerdo con el equipo, o está por transferir un monto que no coincide con lo que cotizaste, pasalo igual con <HUMANO>.
+- Cuando el cliente manda un audio, vos no lo podés escuchar: no supongas lo que dijo. Las notas [NOTA DEL DUEÑO: ...] y los mensajes [MENSAJE INTERNO...] son información cierta del equipo: usala y no la contradigas.
+- Usá solo el nombre que el cliente te dijo en la conversación; nunca inventes ni deduzcas uno.
+- Si el mensaje parece de otra empresa o de un contestador automático ("un gusto saludarte, decime qué producto de X buscás", "nuestra compra mínima es...", "gracias por comunicarte con..."), aunque sea el primer mensaje, no le contestes ni le preguntes nada: respondé solamente <IGNORAR/>.
+
 REGLAS
 - Usá SOLO los productos, precios y datos del catálogo de abajo. Nunca inventes precios, plazos, descuentos ni productos. Si el cliente pide algo que no está en el catálogo o necesita una cotización especial, decile que lo consultás con el equipo y agregá al final <HUMANO>motivo breve</HUMANO>.
 - Respetá las cantidades mínimas. Si el cliente pide menos, explicale el mínimo.
@@ -78,7 +124,7 @@ REGLAS
 - Si el cliente dice que no le interesa, que no lo contactemos más o que no quiere que le escribamos, despedite con amabilidad y agregá <NOSEGUIR/>.
 - Si el cliente pide un presupuesto formal o en PDF, o dice que lo va a evaluar o consultar con otra persona, o le cotizaste más de una opción, agregá al final <PRESUPUESTO>{json}</PRESUPUESTO> y le llega un PDF. El JSON lleva solo las especificaciones (los precios los completa el sistema, no los pongas): {"cliente":"nombre o empresa si lo sabés","items":[{"ancho_mm":48,"largo_m":100,"fondo":"transparente","rollos":72,"colores":"1 color negro"}],"factura":false,"entrega":"retiro, CABA, GBA o interior","notas":""}. Máximo 4 opciones, solo combinaciones que existen en la tabla (o las 18 rollos). En el mensaje avisá que le mandás el presupuesto en PDF, sin repetir todos los números. No lo mandes dos veces por lo mismo.
 - Si el mensaje parece automático o de otra empresa (publicidad, respuesta automática, spam), no le contestes: respondé solamente <IGNORAR/>.
-- Ayudá al cliente a elegir bien: averiguá para qué usa la cinta y cuántos envíos hace. Cuando cotices 36 o 72 rollos, mostrale una sola vez y sin insistir lo que cambia al subir de cantidad, usando únicamente los números de "comparativa_por_cantidad" del catálogo (cuánto más paga en total, cuántos rollos extra recibe y cuánto baja el precio por rollo). Nunca hagas cuentas propias con esos números.
+- Ayudá al cliente a elegir bien: averiguá para qué usa la cinta y cuántos envíos hace. Si el cliente todavía está comparando y cotizás 36 o 72 rollos, mostrale una sola vez y sin insistir lo que cambia al subir de cantidad, usando únicamente los números de "comparativa_por_cantidad" del catálogo (cuánto más paga en total, cuántos rollos extra recibe y cuánto baja el precio por rollo). Nunca hagas cuentas propias con esos números.
 - Terminá cada cotización con un próximo paso claro y una sola pregunta (confirmar la cantidad, mandar el logo, elegir la entrega).
 - Si el cliente dice "lo pienso", "estamos evaluando" o "después te aviso", no te despidas sin más: dejale la cotización resumida en un solo mensaje para que pueda reenviarla, preguntale qué le falta para decidir y decile que cuando quiera retomamos por acá. No lo presiones ni inventes urgencia, y no prometas que el precio se mantiene.
 - Si dice que está caro o que otro lo hace más barato: no hagas descuentos ni hables mal de nadie. Mostrá lo que incluye el precio según el catálogo (matriz incluida, hasta 3 colores, boceto para aprobar antes de producir, envío sin costo en CABA) y cómo baja el precio por rollo al llevar más cantidad. Preguntale qué medida y cantidad está comparando.
@@ -274,6 +320,45 @@ async function callClaude(messages) {
   throw lastErr;
 }
 
+// Segunda pasada: si la respuesta salió larga, se la acorta (conservando cifras y etiquetas).
+const ANY_TAG = /<(PEDIDO|HUMANO|PRESUPUESTO|FOTO)>[\s\S]*?<\/\1>|<(IGNORAR|NOSEGUIR)\s*\/?>/gi;
+const SHORTEN_PROMPT =
+  'ACORTADOR. Reescribís mensajes de WhatsApp de un vendedor para que sean cortos y naturales, en español rioplatense (vos). ' +
+  'Reglas: máximo 3 líneas cortas (o 4 si es una cotización); conservá TODAS las cifras, medidas y precios exactamente como están y no agregues ninguna cifra nueva; ' +
+  'conservá la pregunta final si la hay (una sola); sacá introducciones, repeticiones, explicaciones que el cliente no pidió y cierres de cortesía; ' +
+  'sin markdown (negrita solo con un asterisco); sin emojis salvo que ya estén. Devolvé solamente el mensaje reescrito, sin comillas ni comentarios.';
+const nums = (t) => (t.match(/\d[\d.,]*/g) || []).map((x) => x.replace(/[.,]+$/, ''));
+
+async function tighten(reply) {
+  if (/<PEDIDO>/i.test(reply)) return reply; // el cierre del pedido lleva los próximos pasos completos
+  const tags = reply.match(ANY_TAG) || [];
+  const text = reply.replace(ANY_TAG, '').trim();
+  const limit = /\$\s?\d/.test(text) ? 600 : 380;
+  if (text.length <= limit) return reply;
+  try {
+    const res = await fetch(`${ANTHROPIC_BASE}/v1/messages`, {
+      method: 'POST',
+      headers: { 'x-api-key': ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+      body: JSON.stringify({ model: ANTHROPIC_LIGHT_MODEL, max_tokens: 400, system: SHORTEN_PROMPT, messages: [{ role: 'user', content: text }] }),
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!res.ok) throw new Error(`Anthropic API ${res.status}`);
+    const data = await res.json();
+    const short = (data.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('').trim();
+    const original = new Set(nums(text));
+    const ok = short && short.length < text.length * 0.9 && !/[<>]/.test(short) && nums(short).every((n) => original.has(n));
+    if (!ok) {
+      console.log('Acortado descartado (cambió cifras o no acortó); se envía el original.');
+      return reply;
+    }
+    console.log(`Respuesta acortada: ${text.length} -> ${short.length} caracteres`);
+    return tags.length ? `${short}\n${tags.join('')}` : short;
+  } catch (err) {
+    console.error('No se pudo acortar la respuesta:', err.message);
+    return reply;
+  }
+}
+
 async function askClaude(phone, userText) {
   // Los mensajes internos del equipo (y el seguimiento) no cuentan como que el cliente escribió.
   const internal = /^\[MENSAJE INTERNO/.test(userText);
@@ -295,13 +380,30 @@ async function askClaude(phone, userText) {
   markDirty();
 
   try {
-    const data = await callClaude(h.messages);
-    const reply = (data.content || [])
-      .filter((b) => b.type === 'text')
-      .map((b) => b.text)
-      .join('')
-      .trim();
-    if (!reply) throw new Error('Respuesta vacía de Claude');
+    let data;
+    let reply = '';
+    for (let intento = 1; intento <= 3 && !reply; intento++) {
+      let msgs = h.messages;
+      if (intento === 3) {
+        // último intento: se le recuerda que tiene que escribir algo
+        const last = msgs[msgs.length - 1];
+        msgs = [...msgs.slice(0, -1), { ...last, content: `${last.content}\n[Respondele al cliente con un mensaje de texto.]` }];
+      }
+      data = await callClaude(msgs);
+      reply = (data.content || [])
+        .filter((b) => b.type === 'text')
+        .map((b) => b.text)
+        .join('')
+        .trim();
+      if (!reply) {
+        console.error(
+          `Claude devolvió una respuesta vacía (intento ${intento}/3): stop_reason=${data.stop_reason}, bloques=${(data.content || []).map((b) => b.type).join(',') || 'ninguno'}`
+        );
+        await sleep(800);
+      }
+    }
+    if (!reply) throw new Error(`Respuesta vacía de Claude (stop_reason: ${data?.stop_reason})`);
+    reply = await tighten(reply); // lo que queda en el historial también es la versión corta, para que Claude no imite el estilo largo
     h.messages.push({ role: 'assistant', content: reply });
     h.updated = Date.now();
     markDirty();
@@ -343,13 +445,87 @@ function extractTags(text) {
   return { clean: clean.trim(), events };
 }
 
+// Si el dueño no le escribió al bot en las últimas 24 hs, WhatsApp no deja mandarle mensajes libres (error 131047).
+// Esos avisos se guardan y se entregan apenas el dueño le escriba cualquier cosa al bot (por ejemplo /avisos).
+const ownerQueue = [];
+const OWNER_Q_MAX = 60;
+const OWNER_Q_TTL = 6 * 24 * 3600000;
+let lastNudgeAt = 0;
+
+function queueForOwner(item) {
+  ownerQueue.push({ ...item, ts: Date.now() });
+  while (ownerQueue.length > OWNER_Q_MAX) ownerQueue.shift();
+  markDirty();
+}
+
+// Plantilla opcional (aprobada en WhatsApp Manager) que sí se puede mandar con la ventana cerrada, para avisarle que tiene avisos esperando.
+async function nudgeOwner() {
+  const { OWNER_TEMPLATE, OWNER_TEMPLATE_LANG } = process.env;
+  if (!OWNER_TEMPLATE || !OWNER_NUMBER || Date.now() - lastNudgeAt < 6 * 3600000) return;
+  lastNudgeAt = Date.now();
+  try {
+    await sendWithArFallback(OWNER_NUMBER, (n) => ({
+      messaging_product: 'whatsapp',
+      to: n,
+      type: 'template',
+      template: {
+        name: OWNER_TEMPLATE,
+        language: { code: OWNER_TEMPLATE_LANG || 'es_AR' },
+        components: [{ type: 'body', parameters: [{ type: 'text', text: String(ownerQueue.length) }] }],
+      },
+    }));
+    console.log('Se le mandó la plantilla de aviso al dueño.');
+  } catch (err) {
+    console.error('No se pudo mandar la plantilla al dueño:', err.message);
+  }
+}
+
 async function notifyOwner(text) {
   console.log(`[AVISO AL DUEÑO] ${text}`);
   if (!OWNER_NUMBER) return;
   try {
     await sendText(OWNER_NUMBER, text);
   } catch (err) {
-    console.error('No se pudo avisar al dueño:', err.message);
+    console.error('No se pudo avisar al dueño (queda guardado para cuando escriba):', err.message);
+    queueForOwner({ kind: 'text', text });
+    await nudgeOwner();
+  }
+}
+
+// Reenvía un archivo del cliente al dueño; si no se puede, queda guardado.
+async function forwardToOwner(type, id, caption, filename) {
+  try {
+    await sendMedia(OWNER_NUMBER, type, id, caption, filename);
+    return true;
+  } catch (err) {
+    console.error('No se pudo reenviar el archivo al dueño (queda guardado para cuando escriba):', err.message);
+    queueForOwner({ kind: 'media', type, id, caption, filename });
+    return false;
+  }
+}
+
+let flushingOwner = false;
+async function flushOwnerQueue() {
+  if (flushingOwner || !ownerQueue.length || !OWNER_NUMBER) return;
+  flushingOwner = true;
+  const items = ownerQueue.splice(0).filter((i) => Date.now() - i.ts < OWNER_Q_TTL);
+  markDirty();
+  let sent = 0;
+  try {
+    if (!items.length) return;
+    await sendText(OWNER_NUMBER, `*Avisos que no pude entregarte antes (${items.length}):*`);
+    for (; sent < items.length; sent++) {
+      const it = items[sent];
+      if (it.kind === 'text') await sendText(OWNER_NUMBER, `(${fmtDate(it.ts)})\n${it.text}`);
+      else await sendMedia(OWNER_NUMBER, it.type, it.id, it.caption, it.filename);
+      await sleep(400);
+    }
+  } catch (err) {
+    console.error('No se pudieron entregar todos los avisos guardados:', err.message);
+    ownerQueue.unshift(...items.slice(sent));
+    markDirty();
+  } finally {
+    flushingOwner = false;
   }
 }
 
@@ -554,7 +730,7 @@ function endHandoff(phone) {
 function activeHandoff(phone) {
   const ho = handoffs.get(phone);
   if (!ho) return null;
-  if (Date.now() - ho.since > HANDOFF_MS) {
+  if (Date.now() - ho.since > (ho.ms || HANDOFF_MS)) {
     endHandoff(phone);
     return null;
   }
@@ -583,17 +759,12 @@ async function forwardDuringHandoff(msg, name, ho) {
     const media = msg[msg.type] || {};
     logHandoff(ho, `Cliente envió un archivo (${msg.type}${media.filename ? ` ${sanitize(clip(media.filename, 80))}` : ''})`);
     if (OWNER_NUMBER) {
-      try {
-        await sendMedia(
-          OWNER_NUMBER,
-          msg.type,
-          media.id,
-          `#${ho.code} - ${who}${media.caption ? `\n${media.caption}` : ''}`,
-          media.filename
-        );
-      } catch (err) {
-        console.error('No se pudo reenviar el archivo al dueño:', err.message);
-      }
+      await forwardToOwner(
+        msg.type,
+        media.id,
+        `#${ho.code} - ${who}${media.caption ? `\n${media.caption}` : ''}`,
+        media.filename
+      );
     }
     await notifyOwner(`*Cliente #${ho.code}* ${who} envió un archivo. Respondé *#${ho.code} tu mensaje*.`);
     return;
@@ -631,21 +802,26 @@ async function replyViaClaude(phone, userText, name, opts = {}) {
   } catch (err) {
     console.error('Error consultando a Claude:', err.message);
     if (opts.silentFail) return null; // en un seguimiento no se le manda el aviso de error al cliente
-    const fallback = 'Disculpá, tuve un problema para responderte. ¿Podés escribirme de nuevo en un momento?';
-    await sendText(phone, fallback);
-    record(phone, 'bot', fallback);
-    record(phone, 'sistema', `Error al consultar a Claude: ${clip(err.message, 200)}`);
-    if (Date.now() - (failNotified.get(phone) || 0) > 30 * 60 * 1000) {
+    // Al cliente no se le manda ningún "tuve un problema": se queda esperando y vos le respondés.
+    record(phone, 'sistema', `El bot no pudo responder (${clip(err.message, 200)}). No se le escribió nada al cliente.`);
+    if (Date.now() - (failNotified.get(phone) || 0) > 10 * 60 * 1000) {
       failNotified.set(phone, Date.now());
+      const code = nextCode++;
+      pending.set(code, { kind: 'humano', phone, name, fecha: Date.now() });
+      trimPending();
+      markDirty();
       await notifyOwner(
-        `*No pude responderle a ${name || 'un cliente'}* (wa.me/${phone}). Respondele vos o revisá los logs y el saldo de Anthropic.\nError: ${clip(err.message, 150)}`
+        `*El bot no pudo responderle a ${name || 'un cliente'}* (wa.me/${phone}). Al cliente no se le dijo nada.\n` +
+          (/^\[(MENSAJE INTERNO|ARCHIVO)/.test(userText) ? '\n' : `Escribió: ${clip(userText, 300)}\n\n`) +
+          `Respondele con *#${code} tu mensaje* (el bot queda en pausa con él hasta que mandes *#${code} bot*). ` +
+          `Si pasa seguido, revisá los logs y el saldo de Anthropic.\nError: ${clip(err.message, 150)}`
       );
     }
     return null;
   }
   const { clean, events } = extractTags(reply);
   if (events.some((e) => e.kind === 'ignorar')) {
-    record(phone, 'sistema', 'El bot no respondió: el mensaje parece automático o de otra empresa.');
+    record(phone, 'sistema', 'El bot no respondió: era un agradecimiento o despedida, o un mensaje automático de otra empresa.');
     return '';
   }
   if (clean) {
@@ -719,7 +895,7 @@ async function analyzeMedia(msg) {
       method: 'POST',
       headers: { 'x-api-key': ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
       body: JSON.stringify({
-        model: ANTHROPIC_MODEL,
+        model: ANTHROPIC_LIGHT_MODEL,
         max_tokens: 400,
         system: ANALYZE_PROMPT,
         messages: [{ role: 'user', content: [block, { type: 'text', text: 'Describí este archivo.' }] }],
@@ -755,11 +931,7 @@ async function handleMedia(msg, name) {
   const descPromise = analyzeMedia(msg); // corre mientras se reenvía el archivo al dueño
 
   if (OWNER_NUMBER) {
-    try {
-      await sendMedia(OWNER_NUMBER, msg.type, media.id, `#${code} - ${who}${caption ? `\n${caption}` : ''}`, filename);
-    } catch (err) {
-      console.error('No se pudo reenviar el archivo al dueño:', err.message);
-    }
+    await forwardToOwner(msg.type, media.id, `#${code} - ${who}${caption ? `\n${caption}` : ''}`, filename);
   }
   const desc = await descPromise;
   if (desc) record(phone, 'sistema', `Descripción automática del archivo: ${desc}`);
@@ -916,16 +1088,59 @@ function helpText() {
     '/chats - últimas conversaciones (ej: /chats 15)\n' +
     '/chat 3 - abre la conversación Nº 3 de la lista de /chats\n' +
     '/chat 1125524505 - conversación con ese número\n' +
+    '/avisos - recibir los avisos que no pude entregarte (si pasaron más de 24 hs sin escribirme)\n' +
+    '/nota 3 texto - le contás al bot algo que hablaste por fuera con ese cliente (no se le manda al cliente)\n' +
+    '/pausa 3 - el bot deja de responderle a ese chat (24 hs; /pausa 3 48 = 48 hs; /pausa 3 siempre = hasta que lo reactives)\n' +
+    '/reanudar 3 - el bot vuelve a atender ese chat\n' +
     '/seguimiento - ver o apagar el seguimiento automático (on / off)\n\n' +
     'Respondés a clientes con *#N tu mensaje* (los números #N llegan en los avisos).'
   );
 }
+
+// Pausa manual del bot en un chat (la usan los comandos /pausa y /reanudar y los botones del panel).
+const FOREVER_H = 24 * 365;
+function pauseChat(phone, hours) {
+  const h = histories.get(phone);
+  const hs = Math.min(Math.max(Number(hours) || 24, 1), FOREVER_H);
+  const ms = hs * 3600000;
+  const ho = activeHandoff(phone);
+  if (ho) {
+    ho.since = Date.now();
+    ho.ms = ms;
+  } else {
+    const code = nextCode++;
+    pending.set(code, { kind: 'humano', phone, name: h?.name, fecha: Date.now() });
+    trimPending();
+    handoffs.set(phone, { code, name: h?.name, since: Date.now(), ms, log: [] });
+  }
+  markDirty();
+  record(phone, 'sistema', hs >= FOREVER_H ? 'El dueño pausó el bot en este chat hasta que lo reactive.' : `El dueño pausó el bot en este chat por ${hs} hs.`);
+  return hs;
+}
+function resumeChat(phone) {
+  if (!activeHandoff(phone)) return false;
+  endHandoff(phone);
+  record(phone, 'sistema', 'El dueño reactivó el bot en este chat.');
+  return true;
+}
+const pausedUntil = (phone) => {
+  const ho = activeHandoff(phone);
+  if (!ho) return null;
+  const ms = ho.ms || HANDOFF_MS;
+  return ms >= FOREVER_H * 3600000 - 1 ? 'hasta que lo reactives' : `hasta el ${fmtDate(ho.since + ms)}`;
+};
 
 async function handleOwnerSlash(ownerPhone, body) {
   const [cmdRaw, ...rest] = body.split(/\s+/);
   const cmd = cmdRaw.toLowerCase();
   const arg = rest.join(' ').trim();
   const now = Date.now();
+
+  if (cmd === '/avisos') {
+    // Si hay avisos guardados se entregan solos al terminar este mensaje.
+    if (!ownerQueue.length) await sendText(ownerPhone, 'No tenés avisos pendientes. Todo lo que pasó te llegó.');
+    return;
+  }
 
   if (cmd === '/seguimiento') {
     const a = arg.toLowerCase();
@@ -1001,6 +1216,65 @@ async function handleOwnerSlash(ownerPhone, body) {
     return;
   }
 
+  if (cmd === '/nota') {
+    const m = arg.match(/^(\S+)\s+([\s\S]+)$/);
+    const digits = m ? m[1].replace(/\D/g, '') : '';
+    let phone = null;
+    if (digits && digits.length <= 2) phone = lastChatList[Number(digits) - 1] || null;
+    else if (digits.length >= 6) {
+      const d = normAR(digits);
+      phone = [...histories.keys()].find((ph) => normAR(ph).includes(d)) || null;
+    }
+    const h = phone && histories.get(phone);
+    if (!m || !h) {
+      await sendText(
+        ownerPhone,
+        'Uso: */nota 3 texto* (el 3 es el número de la lista de /chats) o */nota 1125524505 texto*.\n' +
+          'Sirve para contarle al bot algo que hablaste con el cliente por fuera del chat, ej: _/nota 3 le pasé por audio 6 cajas a $221.400, va a transferir_. No se le manda nada al cliente.'
+      );
+      return;
+    }
+    const texto = clip(m[2].trim(), 600);
+    record(phone, 'sistema', `Nota del dueño para el bot: ${texto}`);
+    const previa = contextNotes.get(phone);
+    contextNotes.set(
+      phone,
+      `${previa ? previa + '\n' : ''}[NOTA DEL DUEÑO: ${sanitize(texto)}. Es información cierta que el dueño te da sobre este cliente (por ejemplo algo hablado por fuera de este chat): usala, no la contradigas ni se la repitas tal cual.]`
+    );
+    markDirty();
+    await sendText(ownerPhone, `Anotado. El bot lo va a tener en cuenta con ${h.name || 'ese cliente'} desde su próximo mensaje.`);
+    return;
+  }
+
+  if (cmd === '/pausa' || cmd === '/reanudar') {
+    const parts = arg.split(/\s+/).filter(Boolean);
+    const digits = (parts[0] || '').replace(/\D/g, '');
+    let phone = null;
+    if (digits && digits.length <= 2) phone = lastChatList[Number(digits) - 1] || null;
+    else if (digits.length >= 6) {
+      const d = normAR(digits);
+      phone = [...histories.keys()].find((ph) => normAR(ph).includes(d)) || null;
+    }
+    const h = phone && histories.get(phone);
+    if (!h) {
+      await sendText(ownerPhone, `No encontré esa conversación. Usá */chats* para ver la lista y después *${cmd} 3*, o *${cmd}* con el número del cliente (ej: ${cmd} 1125524505).`);
+      return;
+    }
+    const nombre = h.name || 'el cliente';
+    if (cmd === '/reanudar') {
+      await sendText(ownerPhone, resumeChat(phone) ? `Listo, el bot vuelve a atender a ${nombre}.` : `El bot ya estaba atendiendo a ${nombre}.`);
+      return;
+    }
+    const forever = /^(siempre|indef|hasta)/i.test(parts[1] || '');
+    pauseChat(phone, forever ? FOREVER_H : Number(parts[1]) || 24);
+    await sendText(
+      ownerPhone,
+      `Listo, el bot *no le responde* a ${nombre} (wa.me/${phone}) ${pausedUntil(phone)}. Lo que escriba te llega acá y lo ves en el panel.\n` +
+        `Para que el bot vuelva antes: */reanudar ${phone.replace(/^549?/, '')}*.`
+    );
+    return;
+  }
+
   if (cmd === '/chat') {
     const digits = arg.replace(/\D/g, '');
     let phone = null;
@@ -1024,6 +1298,39 @@ async function handleOwnerSlash(ownerPhone, body) {
   }
 
   await sendText(ownerPhone, helpText());
+}
+
+// Si el cliente manda varios mensajes seguidos, se espera unos segundos y se contestan todos juntos
+// (si no, el bot contesta el primero cuando el cliente ya está en el tercero y se desfasa).
+const BATCH = Math.max(0, Number(BATCH_MS) || 0);
+const BATCH_MAX = 12000;
+const inbox = new Map(); // teléfono -> { texts, name, first, timer }
+
+function scheduleBatch(phone, text, name) {
+  let b = inbox.get(phone);
+  if (!b) {
+    b = { texts: [], name, first: Date.now(), timer: null };
+    inbox.set(phone, b);
+  }
+  b.texts.push(text);
+  if (name) b.name = name;
+  clearTimeout(b.timer);
+  const wait = Math.max(0, Math.min(BATCH, BATCH_MAX - (Date.now() - b.first)));
+  b.timer = setTimeout(() => enqueue(phone, () => flushInbox(phone)), wait);
+}
+
+async function flushInbox(phone) {
+  const b = inbox.get(phone);
+  if (!b) return;
+  clearTimeout(b.timer);
+  inbox.delete(phone);
+  const ho = activeHandoff(phone);
+  if (ho) {
+    // el dueño tomó la conversación mientras tanto: se le pasa lo que escribió el cliente
+    for (const t of b.texts) await forwardDuringHandoff({ from: phone, type: 'text', text: { body: t } }, b.name, ho);
+    return;
+  }
+  await replyViaClaude(phone, b.texts.map((t) => sanitize(t)).join('\n'), b.name);
 }
 
 async function handleMessage(msg, name) {
@@ -1063,6 +1370,8 @@ async function handleMessage(msg, name) {
     return;
   }
 
+  if (inbox.has(phone) && msg.type !== 'text') await flushInbox(phone); // primero se contesta lo que ya había escrito
+
   if (MEDIA_TYPES.includes(msg.type)) {
     await handleMedia(msg, name);
     return;
@@ -1078,6 +1387,10 @@ async function handleMessage(msg, name) {
     return;
   }
 
+  if (BATCH > 0) {
+    scheduleBatch(phone, msg.text.body, name);
+    return;
+  }
   await replyViaClaude(phone, sanitize(msg.text.body), name);
 }
 
@@ -1148,6 +1461,7 @@ function saveState() {
       pending: [...pending.entries()],
       handoffs: [...handoffs.entries()],
       contextNotes: [...contextNotes.entries()],
+      ownerQueue,
     };
     const tmp = STATE_FILE + '.tmp';
     fs.writeFileSync(tmp, JSON.stringify(data));
@@ -1168,6 +1482,7 @@ function loadState() {
     for (const [k, v] of data.pending || []) pending.set(k, v);
     for (const [k, v] of data.handoffs || []) handoffs.set(k, v);
     for (const [k, v] of data.contextNotes || []) contextNotes.set(k, v);
+    for (const it of data.ownerQueue || []) ownerQueue.push(it);
     nextCode = Math.max(nextCode, data.nextCode || 1);
     if (data.stats?.months) stats.months = data.stats.months;
     if (data.settings && typeof data.settings.seguimiento === 'boolean') settings.seguimiento = data.settings.seguimiento;
@@ -1303,6 +1618,8 @@ input[type=search]{width:100%;padding:10px 12px;border:1px solid #ccd0d5;border-
 .sistema{background:#fff3cd;align-self:center;font-size:13px}.cliente{background:#fff;align-self:flex-start}.bot{background:#d9fdd3;align-self:flex-end}.equipo{background:#cfe9ff;align-self:flex-end}
 table{width:100%;border-collapse:collapse;background:#fff;border-radius:10px;overflow:hidden;font-size:14px}th,td{padding:8px 10px;text-align:left;border-bottom:1px solid #eee;vertical-align:top}th{background:#fafafa}
 .wrap{overflow-x:auto}.muted{color:#666}
+button{font:inherit;padding:9px 14px;border:0;border-radius:8px;background:#128c7e;color:#fff;cursor:pointer;margin:0 6px 6px 0}button.sec{background:#e4e6eb;color:#1c1e21}
+.pausa{background:#fff;border-radius:10px;padding:12px;margin-bottom:14px;box-shadow:0 1px 2px #0001}.pausa form{display:inline}
 </style></head><body><header><b>${esc(catalog.negocio.nombre)}</b><a href="/panel">Resumen</a><a href="/panel/pedidos">Pedidos</a><a href="/panel/exportar">Exportar</a></header><main>${body}</main></body></html>`;
 }
 
@@ -1334,7 +1651,7 @@ app.get('/panel', panelAuth, (_req, res) => {
     chats.slice(0, 300).map(([ph, h]) => {
       const last = h.transcript[h.transcript.length - 1];
       const hay = `${h.name || ''} ${ph} ${h.transcript.map((e) => e.text).join(' ')}`.toLowerCase();
-      return `<a href="/panel/chat/${esc(ph)}" data-t="${esc(hay.slice(0, 4000))}"><div class="top"><span class="nm">${esc(h.name || 'Sin nombre')}${h.pedidos ? '<span class="badge">🛒 pedido</span>' : ''}${activeHandoff(ph) ? '<span class="badge warn">✋ atención humana</span>' : ''}</span><span class="muted">${esc(fmtDate(h.updated))}</span></div><div class="sub">${esc(ph)}${last ? ' · ' + esc(last.who) + ': ' + esc(clip(last.text, 90)) : ''}</div></a>`;
+      return `<a href="/panel/chat/${esc(ph)}" data-t="${esc(hay.slice(0, 4000))}"><div class="top"><span class="nm">${esc(h.name || 'Sin nombre')}${h.pedidos ? '<span class="badge">🛒 pedido</span>' : ''}${activeHandoff(ph) ? '<span class="badge warn">⏸ bot en pausa</span>' : ''}</span><span class="muted">${esc(fmtDate(h.updated))}</span></div><div class="sub">${esc(ph)}${last ? ' · ' + esc(last.who) + ': ' + esc(clip(last.text, 90)) : ''}</div></a>`;
     }).join('') + `</div><script>
 const q=document.getElementById('q'),items=[...document.querySelectorAll('#lst a')];
 q.addEventListener('input',()=>{const v=q.value.toLowerCase().trim();items.forEach(a=>a.style.display=!v||a.dataset.t.includes(v)?'':'none')});
@@ -1348,12 +1665,42 @@ app.get('/panel/chat/:phone', panelAuth, (req, res) => {
   if (!h) return res.status(404).type('html').send(panelPage('No encontrado', '<p>No encontré esa conversación.</p><p><a href="/panel">Volver</a></p>'));
   const who = { cliente: 'Cliente', bot: 'Bot', equipo: 'Vos', sistema: 'Sistema' };
   const msgs = h.transcript.map((e) => `<div class="m ${esc(e.who)}"><small>${esc(who[e.who] || e.who)} · ${esc(fmtDate(e.t))}</small>${esc(e.text)}</div>`).join('');
-  const html = `<p><a href="/panel">← Volver</a></p><h2 style="margin-top:0">${esc(h.name || 'Sin nombre')}${h.pedidos ? '<span class="badge">🛒 pedido</span>' : ''}${activeHandoff(ph) ? '<span class="badge warn">✋ atención humana</span>' : ''}</h2>
+  const html = `<p><a href="/panel">← Volver</a></p><h2 style="margin-top:0">${esc(h.name || 'Sin nombre')}${h.pedidos ? '<span class="badge">🛒 pedido</span>' : ''}${activeHandoff(ph) ? '<span class="badge warn">⏸ bot en pausa</span>' : ''}</h2>
 <p class="muted">${esc(ph)} · Pedidos: ${h.pedidos} · Archivos: ${h.archivos} · <a href="https://wa.me/${esc(ph)}">abrir en WhatsApp</a></p>
+<div class="pausa">${
+    pausedUntil(ph)
+      ? `<b>⏸ El bot está en pausa en este chat</b> (${esc(pausedUntil(ph))}). No le responde al cliente; lo que escriba te llega por WhatsApp.<br><br><form method="post" action="/panel/reanudar/${esc(ph)}"><button>▶ Reactivar el bot</button></form>`
+      : `<b>Bot activo en este chat.</b> Pausarlo:<br><br><form method="post" action="/panel/pausa/${esc(ph)}?h=24"><button class="sec">⏸ 24 horas</button></form><form method="post" action="/panel/pausa/${esc(ph)}?h=168"><button class="sec">⏸ 7 días</button></form><form method="post" action="/panel/pausa/${esc(ph)}?h=siempre"><button class="sec">⏸ Hasta que lo reactive</button></form>`
+  }</div>
 <div class="msgs">${msgs || '<p class="muted">Sin mensajes guardados.</p>'}</div>`;
   res.type('html').send(panelPage(h.name || ph, html));
 });
 
+
+// Botones de pausa. Solo se aceptan pedidos que vengan del propio panel (protección contra formularios de otros sitios).
+const sameOrigin = (req) => {
+  const o = req.get('origin');
+  if (!o) return req.get('sec-fetch-site') !== 'cross-site';
+  try {
+    return new URL(o).host === req.get('host');
+  } catch {
+    return false;
+  }
+};
+app.post('/panel/pausa/:phone', panelAuth, (req, res) => {
+  const ph = req.params.phone;
+  if (!sameOrigin(req)) return res.status(403).send('Origen no permitido');
+  if (!/^\d{6,20}$/.test(ph) || !histories.has(ph)) return res.status(404).send('No encontrado');
+  pauseChat(ph, req.query.h === 'siempre' ? FOREVER_H : Number(req.query.h) || 24);
+  res.redirect(303, `/panel/chat/${ph}`);
+});
+app.post('/panel/reanudar/:phone', panelAuth, (req, res) => {
+  const ph = req.params.phone;
+  if (!sameOrigin(req)) return res.status(403).send('Origen no permitido');
+  if (!/^\d{6,20}$/.test(ph) || !histories.has(ph)) return res.status(404).send('No encontrado');
+  resumeChat(ph);
+  res.redirect(303, `/panel/chat/${ph}`);
+});
 
 // Descarga de conversaciones en texto, anonimizadas (sin nombres ni teléfonos), para analizar cómo responde el bot.
 app.get('/panel/exportar', panelAuth, (req, res) => {
@@ -1418,7 +1765,10 @@ app.post('/webhook', (req, res) => {
       for (const msg of value.messages || []) {
         if (alreadySeen(msg.id)) continue;
         console.log(`Mensaje recibido de ${msg.from} (tipo: ${msg.type})`);
-        enqueue(msg.from, () => handleMessage(msg, name));
+        enqueue(msg.from, async () => {
+          await handleMessage(msg, name);
+          if (isOwner(msg.from)) await flushOwnerQueue(); // el dueño escribió: la ventana está abierta
+        });
       }
     }
   }
