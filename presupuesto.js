@@ -48,6 +48,19 @@ function priceItems(catalog, items) {
   return { items: out };
 }
 
+function quoteTotal(item, factura) {
+  return item.total + (factura ? Math.round(item.total * 0.21) : 0);
+}
+
+function quoteText(items, factura) {
+  return items.map((item) => {
+    const aprox = item.por_rollo * item.rollos !== item.total ? ' aprox.' : '';
+    const total = money(quoteTotal(item, factura));
+    const unit = factura ? '' : ` (${money(item.por_rollo)} por rollo${aprox})`;
+    return `${item.ancho_mm} mm × ${item.largo_m} m, fondo ${item.fondo}, ${item.rollos} rollos: *${total}*${unit}`;
+  }).join('\n') + (factura ? '\nPrecios con IVA.' : '\nPrecios sin IVA.');
+}
+
 function drawCell(doc, text, x, y, w, opts = {}) {
   doc.font(opts.bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(opts.size || 9.5).fillColor(opts.color || NAVY);
   doc.text(text, x + 6, y, { width: w - 12, align: opts.align || 'left' });
@@ -132,7 +145,7 @@ function buildQuotePdf(o) {
         const iva = Math.round(it.total * 0.21);
         const linea = `${o.items.length > 1 ? `Opción ${i + 1}: ` : ''}${money(it.total)} + IVA 21% ${money(iva)} = `;
         doc.font('Helvetica').fontSize(10).fillColor(NAVY).text(linea, L, y, { continued: true });
-        doc.font('Helvetica-Bold').text(`${money(it.total + iva)}`);
+        doc.font('Helvetica-Bold').text(`${money(quoteTotal(it, true))}`);
         y = doc.y + 3;
       });
       y += 6;
@@ -180,4 +193,4 @@ function buildQuotePdf(o) {
   });
 }
 
-module.exports = { priceItems, buildQuotePdf };
+module.exports = { priceItems, buildQuotePdf, quoteText, quoteTotal };

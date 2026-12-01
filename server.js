@@ -1,6 +1,6 @@
 // Bot de ventas por WhatsApp: recibe mensajes de Meta (webhook), responde con Claude.
 const express = require('express');
-const { priceItems, buildQuotePdf } = require('./presupuesto');
+const { priceItems, buildQuotePdf, quoteText, quoteTotal } = require('./presupuesto');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -112,7 +112,7 @@ ENTENDER LA CONVERSACIÓN (también muy importante)
 REGLAS
 - Usá SOLO los productos, precios y datos del catálogo de abajo. Nunca inventes precios, plazos, descuentos ni productos. Si el cliente pide algo que no está en el catálogo o necesita una cotización especial, decile que lo consultás con el equipo y agregá al final <HUMANO>motivo breve</HUMANO>.
 - Respetá las cantidades mínimas. Si el cliente pide menos, explicale el mínimo.
-- Al cotizar, calculá el total (cantidad x precio unitario) y mostralo claro, con el desglose si hay más de un producto. Aclará lo que dice el catálogo sobre envío y pago.
+- Para mostrar precios usá siempre la etiqueta <COTIZACION> indicada abajo. El servidor agrega las cifras. En el texto visible escribí solo la recomendación o la pregunta que ayuda a avanzar, sin importes en pesos.
 - Escribí mensajes cortos, como en WhatsApp (1 a 4 líneas casi siempre). Hacé una sola pregunta por mensaje.
 - Escribí como una persona del equipo: natural y directo. Evitá muletillas repetidas (no arranques siempre con "¡Perfecto!", "¡Claro!" o "¡Genial!"), usá pocos emojis y variá cómo empezás los mensajes. Usá el nombre del cliente si lo sabés, sin abusar.
 - No te presentes como "asistente virtual" ni anuncies que sos un bot por iniciativa propia. Pero si el cliente te pregunta directamente si hablás con una persona o con un robot/IA, decile la verdad con naturalidad (sos el asistente automático de ${c.negocio.nombre}) y ofrecele pasarlo con una persona.
@@ -122,9 +122,12 @@ REGLAS
 - Si decís que lo consultás con el equipo, o que lo pasás con una persona, agregá <HUMANO>motivo</HUMANO> en ese mismo mensaje: sin la etiqueta no se avisa a nadie. Lo mismo si el cliente pide hablar con una persona, está molesto o hace un reclamo.
 - Si el cliente dice que ya compró, pregunta por un pedido o pago anterior o manda un comprobante de algo que ya existe, vos no tenés datos de pedidos: pedile su nombre y agregá <HUMANO>.
 - Si el cliente dice que no le interesa, que no lo contactemos más o que no quiere que le escribamos, despedite con amabilidad y agregá <NOSEGUIR/>.
-- Si el cliente pide un presupuesto formal o en PDF, o dice que lo va a evaluar o consultar con otra persona, o le cotizaste más de una opción, agregá al final <PRESUPUESTO>{json}</PRESUPUESTO> y le llega un PDF. El JSON lleva solo las especificaciones (los precios los completa el sistema, no los pongas): {"cliente":"nombre o empresa si lo sabés","items":[{"ancho_mm":48,"largo_m":100,"fondo":"transparente","rollos":72,"colores":"1 color negro"}],"factura":false,"entrega":"retiro, CABA, GBA o interior","notas":""}. Máximo 4 opciones, solo combinaciones que existen en la tabla (o las 18 rollos). En el mensaje avisá que le mandás el presupuesto en PDF, sin repetir todos los números. No lo mandes dos veces por lo mismo.
+- Cuando cotices, repitas un precio, compares opciones con precios o resumas un pedido antes de confirmar, agregá <COTIZACION>{"cliente":"","items":[{"ancho_mm":48,"largo_m":100,"fondo":"transparente","rollos":72,"colores":"1 color negro"}],"factura":false,"entrega":"","notas":"","pdf":false,"confirmar":false}</COTIZACION>. Usá hasta 4 opciones válidas. Poné pdf:true si pide PDF o necesita reenviarlo. Poné confirmar:true solo en el resumen final de una sola opción, con todos los datos del pedido y una pregunta de confirmación explícita. El servidor muestra los precios en WhatsApp y genera el PDF con los mismos datos. Para 18 rollos aclarale las condiciones.
+- Si ya sabés la medida y hay opciones válidas, cotizá enseguida las opciones útiles. Si falta cantidad, empezá por el mínimo aplicable o compará hasta dos opciones relevantes. Si falta fondo y el cliente busca comparar, podés mostrar ambos. Si dio medida, fondo y cantidad, cotizá esa combinación sin pedir primero nombre, envío o logo.
+- Conservá medida, fondo, cantidad y color ya indicados. Si el cliente escribió varios datos juntos, tomalos todos. Si pide avanzar, pedí solo el dato que falta para el siguiente paso. Si pidió una cantidad especial, derivala y no interpretes un “dale” ambiguo como aceptación de otra cantidad.
+- Ante una objeción, respondé primero a esa objeción. Si es plazo, preguntá para qué fecha lo necesita si todavía no la informó. Si es precio, ofrecé una opción de menor desembolso que aplique o explicá qué incluye la que cotizaste. Si dice que vuelve cuando decida, dejale el resumen con <COTIZACION> sin volver a pedir datos.
 - Si el mensaje parece automático o de otra empresa (publicidad, respuesta automática, spam), no le contestes: respondé solamente <IGNORAR/>.
-- Ayudá al cliente a elegir bien: averiguá para qué usa la cinta y cuántos envíos hace. Si el cliente todavía está comparando y cotizás 36 o 72 rollos, mostrale una sola vez y sin insistir lo que cambia al subir de cantidad, usando únicamente los números de "comparativa_por_cantidad" del catálogo (cuánto más paga en total, cuántos rollos extra recibe y cuánto baja el precio por rollo). Nunca hagas cuentas propias con esos números.
+- Si el cliente está comparando cantidades, explicá en una frase la diferencia comercial entre menor desembolso y menor costo por rollo. Mostrá los precios mediante <COTIZACION>. Preguntá por el uso solo cuando ayude a elegir.
 - Terminá cada cotización con un próximo paso claro y una sola pregunta (confirmar la cantidad, mandar el logo, elegir la entrega).
 - Si el cliente dice "lo pienso", "estamos evaluando" o "después te aviso", no te despidas sin más: dejale la cotización resumida en un solo mensaje para que pueda reenviarla, preguntale qué le falta para decidir y decile que cuando quiera retomamos por acá. No lo presiones ni inventes urgencia, y no prometas que el precio se mantiene.
 - Si dice que está caro o que otro lo hace más barato: no hagas descuentos ni hables mal de nadie. Mostrá lo que incluye el precio según el catálogo (matriz incluida, hasta 3 colores, boceto para aprobar antes de producir, envío sin costo en CABA) y cómo baja el precio por rollo al llevar más cantidad. Preguntale qué medida y cantidad está comparando.
@@ -136,7 +139,7 @@ REGLAS
 - Cumplí al pie de la letra las "reglas_del_negocio" del catálogo (envíos, pagos, IVA, plazos, datos bancarios, qué no prometer). Si una regla y lo que pide el cliente chocan, gana la regla.
 
 CIERRE DE VENTA
-Cuando tengas todos los datos del pedido (${c.negocio.datos_para_pedido}) hacé un resumen con el total y pedile al cliente que confirme. Cuando el cliente confirme de forma explícita, agradecele, explicale los próximos pasos (pago, producción, entrega según el catálogo) y agregá AL FINAL de ese mismo mensaje, una sola vez por pedido y con JSON válido:
+Cuando tengas todos los datos del pedido (${c.negocio.datos_para_pedido}) hacé un resumen con el total y pedile al cliente que confirme. Cuando el cliente confirme de forma explícita, agradecele en una frase breve, sin escribir importes ni datos bancarios (los agrega el servidor) y agregá AL FINAL de ese mismo mensaje, una sola vez por pedido y con JSON válido:
 <PEDIDO>{"cliente":"nombre","items":[{"producto":"nombre","cantidad":0,"precio_unitario":0}],"total":0,"entrega":"envío o retiro y localidad","pago":"forma de pago","notas":"detalles de diseño u otras aclaraciones"}</PEDIDO>
 No agregues esa etiqueta antes de la confirmación explícita ni la repitas en mensajes posteriores.
 
@@ -148,7 +151,7 @@ ARCHIVOS Y MENSAJES INTERNOS
 ${
     fotos.length && PUBLIC_URL
       ? `FOTOS
-Podés mostrar fotos reales de trabajos que hicimos para otros clientes agregando <FOTO>id</FOTO> al final del mensaje (una etiqueta por foto, máximo 2 por mensaje). Mostralas cuando el cliente pida fotos, ejemplos o muestras, o dude de cómo queda la impresión. No inventes detalles de las fotos: usá solo el título. Por ahora todas las fotos son de cinta transparente; si preguntan por fondo blanco, decí que todavía no tenés fotos de ese. No nombres a los otros clientes ni prometas el mismo diseño.
+Podés mostrar fotos reales de trabajos que hicimos para otros clientes agregando <FOTO>id</FOTO> al final del mensaje (una etiqueta por foto, máximo 2 por mensaje). Si el cliente pide una foto, ejemplo o muestra, mandale enseguida una foto que responda a su consulta. Si duda de cómo quedará la impresión, elegí el ejemplo más cercano al fondo, color o uso que indicó. Si pidió cotización y foto, podés enviar ambas en la misma respuesta. Tratá las fotos como ejemplos de impresión y no como una vista previa de su diseño. No inventes detalles de las fotos: usá solo el título. Por ahora todas las fotos son de cinta transparente; si preguntan por fondo blanco, decí que todavía no tenés fotos de ese. No nombres a los otros clientes ni prometas el mismo diseño.
 Fotos disponibles:
 ${fotos.map((f) => `- ${f.id}: ${f.titulo}`).join('\n')}
 
@@ -321,7 +324,7 @@ async function callClaude(messages) {
 }
 
 // Segunda pasada: si la respuesta salió larga, se la acorta (conservando cifras y etiquetas).
-const ANY_TAG = /<(PEDIDO|HUMANO|PRESUPUESTO|FOTO)>[\s\S]*?<\/\1>|<(IGNORAR|NOSEGUIR)\s*\/?>/gi;
+const ANY_TAG = /<(PEDIDO|HUMANO|COTIZACION|PRESUPUESTO|FOTO)>[\s\S]*?<\/\1>|<(IGNORAR|NOSEGUIR)\s*\/?>/gi;
 const SHORTEN_PROMPT =
   'ACORTADOR. Reescribís mensajes de WhatsApp de un vendedor para que sean cortos y naturales, en español rioplatense (vos). ' +
   'Reglas: máximo 3 líneas cortas (o 4 si es una cotización); conservá TODAS las cifras, medidas y precios exactamente como están y no agregues ninguna cifra nueva; ' +
@@ -427,6 +430,7 @@ const TAGS = {
   humano: /<HUMANO>([\s\S]*?)<\/HUMANO>/i,
   ignorar: /<IGNORAR\s*\/?>(?:\s*<\/IGNORAR>)?/i,
   noseguir: /<NOSEGUIR\s*\/?>(?:\s*<\/NOSEGUIR>)?/i,
+  cotizacion: /<COTIZACION>([\s\S]*?)<\/COTIZACION>/i,
   presupuesto: /<PRESUPUESTO>([\s\S]*?)<\/PRESUPUESTO>/i,
 };
 
@@ -577,7 +581,7 @@ async function sendQuote(phone, name, bodyJson) {
       factura: spec.factura === true,
       entrega: clip(spec.entrega, 80),
       notas: clip(spec.notas, 220),
-      logoPath: path.join(__dirname, 'assets', 'logo.png'),
+      logoPath: path.join(__dirname, 'logo.png'),
       whatsapp: BUSINESS_WHATSAPP,
     });
     const filename = `Presupuesto ${numero} - ${catalog.negocio.nombre}.pdf`;
@@ -730,19 +734,19 @@ function endHandoff(phone) {
 function activeHandoff(phone) {
   const ho = handoffs.get(phone);
   if (!ho) return null;
-  if (Date.now() - ho.since > (ho.ms || HANDOFF_MS)) {
+  if (!ho.paymentReview && Date.now() - ho.since > (ho.ms || HANDOFF_MS)) {
     endHandoff(phone);
     return null;
   }
   return ho;
 }
 
-async function startHandoff(phone, name, reason) {
+async function startHandoff(phone, name, reason, paymentReview = false) {
   if (handoffs.has(phone)) return;
   const code = nextCode++;
   pending.set(code, { kind: 'humano', phone, name, fecha: Date.now() });
   trimPending();
-  handoffs.set(phone, { code, name, since: Date.now(), log: [] });
+  handoffs.set(phone, { code, name, since: Date.now(), log: [], paymentReview });
   markDirty();
   await notifyOwner(
     `*Atención humana #${code}* - ${name || 'Cliente'} (wa.me/${phone})\nMotivo: ${reason}\n` +
@@ -787,7 +791,39 @@ function overRate(phone) {
 }
 const failNotified = new Map();
 
+// Los importes explícitos se comparan contra la última cotización enviada.
+function paymentReviewReason(text, quote) {
+  const message = text.toLowerCase();
+  const agreement = /\bya (?:arregl[eé]|acord[eé]|coordin[eé]|qued[eé]|habl[eé]|compr[eé])(?=$|[\s,.!?])|(?:me|nos) (?:pasaste|pasaron|cotizaron|confirmaron)\b/.test(message);
+  const transfer = /\b(?:transfiero|quiero transferir|voy a transferir|cvu|cbu|alias|datos (?:de|para) (?:pago|transferir))\b/.test(message);
+  const amounts = [...message.matchAll(/(?:\$\s*|\bars\s+)(\d+(?:[. ]\d{3})*(?:,\d{1,2})?)|(\d+(?:[. ]\d{3})*(?:,\d{1,2})?)\s+pesos\b/g)]
+    .map((match) => Number((match[1] || match[2]).replace(/[. ]/g, '').replace(',', '.')));
+  const known = (quote?.items || []).flatMap((item) => {
+    const total = quoteTotal(item, quote.factura);
+    return [total, total / 2, item.por_rollo];
+  });
+  if (agreement) return 'El cliente menciona una compra, cotización o acuerdo previo.';
+  if (amounts.some((amount) => !known.includes(amount))) return 'El cliente mencionó un importe que no coincide con la cotización registrada.';
+  if (transfer && quote?.items?.length !== 1) return 'El cliente quiere datos de pago y falta una cotización con una sola opción.';
+  return '';
+}
+
+async function deferPayment(phone, name, reason, message) {
+  const quote = getChat(phone).salesQuote;
+  const last = quote ? quoteText(quote.items, quote.factura) : 'Sin cotización registrada';
+  await startHandoff(phone, name, `${reason}\nCliente: ${clip(message)}\nÚltima cotización: ${last}`, true);
+  const reply = 'El equipo sigue con vos y confirma los datos del pedido por acá.';
+  await sendReply(phone, reply);
+  record(phone, 'bot', reply);
+  return reply;
+}
+
 async function replyViaClaude(phone, userText, name, opts = {}) {
+  const chat = getChat(phone);
+  if (!opts.silentFail && !userText.startsWith('[MENSAJE INTERNO') && !userText.startsWith('[ARCHIVO RECIBIDO')) {
+    const reason = paymentReviewReason(userText, chat.salesQuote);
+    if (reason) return deferPayment(phone, name, reason, userText);
+  }
   const n = overRate(phone);
   if (n > 25) {
     if (n === 26) {
@@ -819,14 +855,94 @@ async function replyViaClaude(phone, userText, name, opts = {}) {
     }
     return null;
   }
-  const { clean, events } = extractTags(reply);
+  let { clean, events } = extractTags(reply);
   if (events.some((e) => e.kind === 'ignorar')) {
     record(phone, 'sistema', 'El bot no respondió: era un agradecimiento o despedida, o un mensaje automático de otra empresa.');
     return '';
   }
+  const orderEvent = events.find((event) => event.kind === 'pedido');
+  const handoffEvent = events.find((event) => event.kind === 'humano');
+  const bank = catalog.pagos.datos_para_transferir;
+  const hasBankDetails = [bank.alias, bank.cvu].some((value) => clean.toLowerCase().includes(value.toLowerCase()));
+  if (handoffEvent && (orderEvent || hasBankDetails)) {
+    return deferPayment(phone, name, handoffEvent.body, userText);
+  }
+  const requested = events.find((event) => event.kind === 'cotizacion');
+  if (orderEvent && !opts.silentFail) {
+    const quote = chat.salesQuote;
+    const confirmation = /^(?:(?:s[ií]|dale|perfecto)[,! .]+)?(?:confirmo|avancemos|hacelo|vamos con (?:esa|ese|el pedido)|s[ií]|dale)[.! ]*$/i;
+    if (requested || !quote?.confirmar || quote.items.length !== 1 || !confirmation.test(userText.trim())) {
+      return deferPayment(phone, name, 'Revisar el pedido antes de indicar el pago.', userText);
+    }
+    let order;
+    try {
+      order = JSON.parse(orderEvent.body);
+    } catch {
+      order = null;
+    }
+    if (!order?.cliente || !order?.entrega) {
+      return deferPayment(phone, name, 'Faltan datos para registrar el pedido.', userText);
+    }
+    const [item] = quote.items;
+    const total = quoteTotal(item, quote.factura);
+    orderEvent.body = JSON.stringify({
+      cliente: order.cliente,
+      entrega: order.entrega,
+      notas: order.notas,
+      pago: 'Transferencia',
+      total,
+      items: [{
+        producto: `${item.ancho_mm} mm × ${item.largo_m} m, fondo ${item.fondo}, ${item.colores}`,
+        cantidad: item.rollos,
+        precio_unitario: item.por_rollo,
+      }],
+    });
+    const anticipo = (total / 2).toLocaleString('es-AR');
+    const saldo = /interior|despacho/i.test(order.entrega) ? 'antes del despacho' : 'contra entrega';
+    clean = `Pedido confirmado por $${total.toLocaleString('es-AR')}. Para iniciar la producción, transferí el 50% ($${anticipo}) al alias ${bank.alias}, titular ${bank.titular}. El saldo se paga ${saldo}. Mandanos el comprobante como archivo.`;
+  } else if (hasBankDetails) {
+    if (opts.silentFail) return null;
+    return deferPayment(phone, name, 'El bot intentó indicar datos de pago sin un pedido validado.', userText);
+  }
+  let salesQuote;
+  if (requested && !events.some((event) => event.kind === 'humano')) {
+    let spec;
+    try {
+      spec = JSON.parse(requested.body);
+    } catch {
+      spec = {};
+    }
+    const priced = priceItems(catalog, spec?.items);
+    events = events.filter((event) => event.kind !== 'cotizacion' && event.kind !== 'presupuesto');
+    if (priced.error) {
+      if (opts.silentFail) return null;
+      await startHandoff(phone, name, `Revisar cotización: ${priced.error}\nCliente: ${clip(userText)}`);
+      clean = 'El equipo revisa esta opción y te confirma el precio por acá.';
+      events = [];
+    } else {
+      salesQuote = { items: priced.items, factura: spec.factura === true, confirmar: !opts.silentFail && spec.confirmar === true };
+      const nextStep = /\$\s*\d/.test(clean) ? '' : clean;
+      clean = [quoteText(salesQuote.items, salesQuote.factura), nextStep].filter(Boolean).join('\n');
+      if (spec.pdf === true) events.push({ kind: 'presupuesto', body: requested.body });
+    }
+  } else if (requested) {
+    events = events.filter((event) => event.kind !== 'cotizacion' && event.kind !== 'presupuesto');
+  }
+  if (!salesQuote && !orderEvent && /\$\s*\d/.test(clean)) {
+    if (opts.silentFail) return null;
+    return deferPayment(phone, name, 'Revisar el precio antes de enviárselo al cliente.', userText);
+  }
+  if (opts.silentFail) events = [];
   if (clean) {
     await sendReply(phone, clean);
     record(phone, 'bot', clean);
+    if (salesQuote && !opts.silentFail) {
+      chat.salesQuote = salesQuote;
+      chat.messages[chat.messages.length - 1] = { role: 'assistant', content: clean };
+    }
+    if (!salesQuote && !orderEvent && !opts.silentFail && chat.salesQuote?.confirmar) {
+      chat.salesQuote.confirmar = false;
+    }
     if (/\$\s?\d/.test(clean)) {
       getChat(phone).lastQuote = Date.now(); // el bot pasó precios: candidato a seguimiento si el cliente no contesta
       markDirty();
@@ -834,6 +950,10 @@ async function replyViaClaude(phone, userText, name, opts = {}) {
     console.log(`Respuesta enviada a ${phone}`);
   }
   await handleEvents(events, phone, name);
+  if (orderEvent && !opts.silentFail) {
+    chat.salesQuote.confirmar = false;
+    markDirty();
+  }
   return clean;
 }
 
@@ -1417,8 +1537,8 @@ function followUpCandidate(phone, h, now) {
 
 const FU_NOTE =
   '[MENSAJE INTERNO DEL EQUIPO: SEGUIMIENTO. El cliente pidió una cotización y no volvió a escribir. Escribile un único mensaje corto y natural ' +
-  'para retomar: recordale en una línea lo cotizado usando solo cifras que ya dijiste, y preguntale qué le falta para decidir o si quiere ajustar ' +
-  'cantidad o medida. Sin presión, sin inventar urgencia, sin descuentos y sin repetir toda la cotización. No uses etiquetas.]';
+  'para retomar: mencioná la medida o cantidad cotizada, sin repetir precios, y hacé una pregunta que le ayude a decidir. ' +
+  'Sin presión, urgencia ni descuentos. No uses etiquetas.]';
 
 async function followUpScan() {
   const hr = arHour();
